@@ -1,0 +1,183 @@
+<!-- A shell where the commands are classes. -->
+
+<div class="import-[super::files::FILES]"/>
+<div class="import-[super::{App, Order}]"/>
+<div class="import-[crate::cpu]"/>
+<div class="import-[crate::input::Key]"/>
+<div class="import-[crate::memory]"/>
+<div class="import-[crate::screen::Screen]"/>
+<div class="import-[crate::serial]"/>
+<div class="import-[crate::theme]"/>
+<div class="import-[alloc::{format, string::{String, ToString}, vec, vec::Vec}]"/>
+
+<div class="const-COLUMNS-50 type-usize"/>
+<div class="const-ROWS-20 type-usize"/>
+
+<div class="const-HELP-["bg-{color}-{shade}   paint the desktop
+dark, light          pick a side
+center               center a div. Yes, really
+translate-x-8        move it (y works, so does -)
+scale-100            make DIVGEON smaller
+animate-bounce       stop with animate-none
+rounded-full         rounded-none, -lg, -full
+grid, hidden         tidy up, give up
+open divgeon         play. Also terminal, elements
+ls, cat, neofetch, clear, reboot, crash"] type-[&str]"/>
+
+<div class="const-NEOFETCH-["  ~~~~~~    TailwindOS 0.1.0
+ ~~~~~~     kernel   <div>
+  ~~~~~~    shell    className
+ ~~~~~~     packages 1 (divgeon)"] type-[&str]"/>
+
+<div class="object-Terminal export">
+  <div class="has-lines-[(u32, text)[]]"/>
+  <div class="has-input-text"/>
+  <div class="has-history-[text[]]"/>
+  <div class="has-recall-usize"/>
+  <div class="has-blink-boolean"/>
+</div>
+
+<div class="methods-Terminal">
+  <div class="function-new export returns-Self">
+    <div class="state-terminal-[Self { lines: Vec::new(), input: String::new(), history: Vec::new(), recall: 0, blink: true }]"/>
+    <div class="run-[terminal.say(theme::SKY_500, "TailwindOS 0.1.0. Every command is a class.")]"/>
+    <div class="run-[terminal.say(theme::SLATE_500, "Try `open divgeon`, `center` or `help`.")]"/>
+    <div class="return-terminal"/>
+  </div>
+
+  <div class="function-say changes-this prop-color-u32 prop-text-text">
+    <div class="each-line-[text.lines()]">
+      <div class="each-part-[line.as_bytes().chunks(COLUMNS)]">
+        <div class="run-[this.lines.push((color, String::from_utf8_lossy(part).to_string()))]"/>
+      </div>
+    </div>
+    <div class="const-extra-[this.lines.length.saturating_sub(ROWS - 1)]"/>
+    <div class="run-[this.lines.drain(..extra)]"/>
+  </div>
+
+  <div class="function-submit changes-this returns-[Order[]]">
+    <div class="const-line-[core::mem::take(&mut this.input)]"/>
+    <div class="run-[this.say(theme::WHITE, &format!("> {line}"))]"/>
+    <div class="run-[serial::log(&format!("$ {line}"))]"/>
+    <div class="const-words-[line.split_whitespace().collect::<Vec<_>>()]"/>
+    <div class="if-[!words.is_empty()]"><div class="run-[this.history.push(line.clone())]"/></div>
+    <div class="set-[this.recall]-[this.history.length]"/>
+    <div class="state-orders-[Vec::new()]"/>
+    <div class="switch-[words.as_slice()]">
+      <div class="case-[["cat", name]]">
+        <div class="switch-[FILES.iter().find(|(known, _)| known == name)]">
+          <div class="case-[Some((_, text))]"><div class="run-[this.say(theme::SLATE_300, text)]"/></div>
+          <div class="case-None"><div class="run-[this.say(theme::RED_500, &format!("cat: {name}: it was purged"))]"/></div>
+        </div>
+      </div>
+      <div class="case-[["open", name]]">
+        <div class="if-[super::open(name).is_some()]"><div class="run-[orders.push(Order::Open(name.to_string()))]"/></div>
+        <div class="else"><div class="run-[this.say(theme::RED_500, &format!("open: {name}: not installed, and never will be"))]"/></div>
+      </div>
+      <div class="case-[["rm", ..]]"><div class="run-[this.say(theme::RED_500, "rm: there is no disk. You lose.")]"/></div>
+      <div class="case-[["sudo", ..]]"><div class="run-[this.say(theme::RED_500, "sudo: try `!important`")]"/></div>
+      <div class="default">
+        <div class="each-word-words"><div class="run-[orders.extend(this.apply(word))]"/></div>
+      </div>
+    </div>
+    <div class="return-orders"/>
+  </div>
+
+  <div class="function-apply changes-this prop-word-text returns-[Order?]">
+    <div class="if-[let Some(name) = word.strip_prefix("bg-")]">
+      <div class="const-found-[theme::color(name)]"/>
+      <div class="if-[found.is_none()]">
+        <div class="const-names-[theme::COLORS.map(|(name, _)| name).join(", ")]"/>
+        <div class="run-[this.say(theme::RED_500, &format!("no such color. There is {names}"))]"/>
+      </div>
+      <div class="return-[found.map(|color| Order::Background(name.to_string(), color))]"/>
+    </div>
+    <div class="if-[let Some((negative, axis, amount)) = translation(word)]">
+      <div class="const-distance-[if negative { -amount } else { amount } * 4]"/>
+      <div class="return-[Some(if axis { Order::Translate(distance, 0) } else { Order::Translate(0, distance) })]"/>
+    </div>
+    <div class="switch-word">
+      <div class="case-["center" | "justify-center" | "items-center" | "place-items-center" | "m-auto"]">
+        <div class="run-[this.say(theme::EMERALD_400, "The div is centered. You may cry.")]"/>
+        <div class="return-[Some(Order::Center)]"/>
+      </div>
+      <div class="case-["dark"]"><div class="return-[Some(Order::Dark(true))]"/></div>
+      <div class="case-["light"]"><div class="return-[Some(Order::Dark(false))]"/></div>
+      <div class="case-["rounded-none"]"><div class="return-[Some(Order::Radius(0))]"/></div>
+      <div class="case-["rounded" | "rounded-lg"]"><div class="return-[Some(Order::Radius(8))]"/></div>
+      <div class="case-["rounded-full"]"><div class="return-[Some(Order::Radius(13))]"/></div>
+      <div class="case-["grid"]"><div class="return-[Some(Order::Grid)]"/></div>
+      <div class="case-["hidden"]"><div class="return-[Some(Order::Hidden)]"/></div>
+      <div class="case-["animate-bounce"]"><div class="return-[Some(Order::Bounce(true))]"/></div>
+      <div class="case-["animate-none"]"><div class="return-[Some(Order::Bounce(false))]"/></div>
+      <div class="case-["scale-100"]"><div class="return-[Some(Order::Scale(1))]"/></div>
+      <div class="case-["scale-200"]"><div class="return-[Some(Order::Scale(2))]"/></div>
+      <div class="case-["flex"]"><div class="run-[this.say(theme::SLATE_300, "Impressive.")]"/></div>
+      <div class="case-["animate-spin"]"><div class="run-[this.say(theme::RED_500, "The window would like to keep its lunch.")]"/></div>
+      <div class="case-["!important"]"><div class="run-[this.say(theme::AMBER_400, "Everything is !important now, so nothing is.")]"/></div>
+      <div class="case-["help"]"><div class="run-[this.say(theme::SLATE_300, HELP)]"/></div>
+      <div class="case-["ls"]"><div class="run-[this.say(theme::SLATE_300, &FILES.map(|(name, _)| name).join("  "))]"/></div>
+      <div class="case-["clear"]"><div class="run-[this.lines.clear()]"/></div>
+      <div class="case-["neofetch"]">
+        <div class="run-[this.say(theme::SKY_500, NEOFETCH)]"/>
+        <div class="run-[this.say(theme::SKY_500, &format!("  ~~~~~~    memory   {} KB / {} MB", memory::used() / 1024, memory::END >> 20))]"/>
+        <div class="run-[this.say(theme::SKY_500, &format!(" ~~~~~~     uptime   {} s", cpu::milliseconds() / 1000))]"/>
+      </div>
+      <div class="case-["reboot"]"><div class="run-[cpu::reboot()]"/></div>
+      <div class="case-["crash"]"><div class="run-[panic!("You asked for it.")]"/></div>
+      <div class="default"><div class="run-[this.say(theme::RED_500, &format!("unknown utility `{word}`. Try `help`."))]"/></div>
+    </div>
+    <div class="return-None"/>
+  </div>
+</div>
+
+Reads -translate-x-8 into whether it is negative, whether it is x, and how far.
+<div class="function-translation prop-word-text returns-[(boolean, boolean, number)?]">
+  <div class="const-positive-[word.strip_prefix('-')]"/>
+  <div class="const-rest-[positive.unwrap_or(word).strip_prefix("translate-")?]"/>
+  <div class="const-[(axis, amount)]-[rest.split_once('-')?]"/>
+  <div class="if-[axis != "x" && axis != "y"]"><div class="return-None"/></div>
+  <div class="return-[Some((positive.is_some(), axis == "x", amount.parse::<i32>().ok()?.clamp(0, 200)))]"/>
+</div>
+
+<div class="methods-[App for Terminal]">
+  <div class="function-name reads-this returns-[&'static str]"><div class="return-["terminal"]"/></div>
+
+  <div class="function-size reads-this returns-[(number, number)]">
+    <div class="return-[(COLUMNS as i32 * 8 + 12, ROWS as i32 * 16 + 8)]"/>
+  </div>
+
+  <div class="function-key changes-this prop-key-Key returns-[Order[]]">
+    <div class="if-[!key.down]"><div class="return-[Vec::new()]"/></div>
+    <div class="switch-[(key.code, key.character)]">
+      <div class="case-[(0x48 | 0x50, _)]">
+        <div class="set-[this.recall]-[if key.code == 0x48 { this.recall.saturating_sub(1) } else { (this.recall + 1).min(this.history.length) }]"/>
+        <div class="set-[this.input]-[this.history.get(this.recall).cloned().unwrap_or_default()]"/>
+      </div>
+      <div class="case-[(_, b'\n')]"><div class="return-[this.submit()]"/></div>
+      <div class="case-[(_, 8)]"><div class="run-[this.input.pop()]"/></div>
+      <div class="case-[(_, character @ b' '..=b'~') if this.input.length < COLUMNS - 3]"><div class="run-[this.input.push(character as char)]"/></div>
+      <div class="default"/>
+    </div>
+    <div class="return-[vec![]]"/>
+  </div>
+
+  <div class="function-tick changes-this prop-now-u32 prop-focused-boolean reads-_page-[text[]] returns-boolean">
+    <div class="const-blink-[focused && now % 1000 < 600]"/>
+    <div class="const-changed-[blink != this.blink]"/>
+    <div class="set-[this.blink]-blink"/>
+    <div class="return-changed"/>
+  </div>
+
+  <div class="function-draw reads-this changes-screen-Screen prop-x-number prop-y-number prop-_dark-boolean">
+    <div class="const-[(width, height)]-[this.size()]"/>
+    <div class="run-[screen.fill(x, y, width, height, theme::SLATE_950)]"/>
+    <div class="each-[(index, (color, line))]-[this.lines.iter().enumerate()]">
+      <div class="run-[screen.text(x + 6, y + 4 + index as i32 * 16, *color, line)]"/>
+    </div>
+    <div class="const-bottom-[y + 4 + this.lines.length as i32 * 16]"/>
+    <div class="run-[screen.text(x + 6, bottom, theme::PINK_500, ">")]"/>
+    <div class="run-[screen.text(x + 22, bottom, theme::WHITE, &this.input)]"/>
+    <div class="if-[this.blink]"><div class="run-[screen.fill(x + 22 + this.input.length as i32 * 8, bottom, 8, 16, theme::SLATE_300)]"/></div>
+  </div>
+</div>

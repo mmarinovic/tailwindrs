@@ -1,0 +1,56 @@
+<!--
+  Conway's Game of Life on a 12 × 8 torus, written in TailwindRS.
+  A glider crosses the board; edges wrap around.
+-->
+
+<div class="const-WIDTH-12 type-usize"></div>
+<div class="const-HEIGHT-8 type-usize"></div>
+
+<div class="function-neighbours prop-grid-[&[[boolean; WIDTH]; HEIGHT]] prop-x-usize prop-y-usize returns-u8">
+  <div class="state-count-0 type-u8"></div>
+  <div class="each-dy-[[HEIGHT - 1, 0, 1]]">
+    <div class="each-dx-[[WIDTH - 1, 0, 1]]">
+      <div class="if-[(dx, dy) != (0, 0) && grid[(y + dy) % HEIGHT][(x + dx) % WIDTH]]">
+        <div class="set-count-[count + 1]"></div>
+      </div>
+    </div>
+  </div>
+  <div class="return-count"></div>
+</div>
+
+<div class="function-step prop-grid-[&[[boolean; WIDTH]; HEIGHT]] returns-[[[boolean; WIDTH]; HEIGHT]]">
+  <div class="state-next-[[[false; WIDTH]; HEIGHT]]"></div>
+  <div class="each-y-[0..HEIGHT]">
+    <div class="each-x-[0..WIDTH]">
+      <div class="const-n-[neighbours(grid, x, y)]"></div>
+      <div class="set-[next[y][x]]-[n == 3 || (n == 2 && grid[y][x])]"></div>
+    </div>
+  </div>
+  <div class="return-next"></div>
+</div>
+
+<div class="function-render prop-grid-[&[[boolean; WIDTH]; HEIGHT]] returns-text">
+  <div class="state-out-[String::new()]"></div>
+  <div class="each-row-[grid.iter()]">
+    <div class="each-cell-[row.iter()]">
+      <div class="run-[out.push(if *cell { '█' } else { '·' })]"></div>
+    </div>
+    <div class="run-[out.push('\n')]"></div>
+  </div>
+  <div class="return-out"></div>
+</div>
+
+<div class="app">
+  <div class="state-grid-[[[false; WIDTH]; HEIGHT]]"></div>
+  A glider, heading south-east.
+  <div class="each-[(x, y)]-[[(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)]]">
+    <div class="set-[grid[y][x]]-true"></div>
+  </div>
+  <div class="each-generation-[0..4]">
+    <div class="text-[generation {generation}]"></div>
+    <div class="inline-[{render(&grid)}]"></div>
+    <div class="set-grid-[step(&grid)]"></div>
+  </div>
+  <div class="const-alive-[grid.iter().flatten().filter(|cell| **cell).count()]"></div>
+  <div class="text-[{alive} cells alive after 4 generations]"></div>
+</div>

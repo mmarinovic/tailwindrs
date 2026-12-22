@@ -1,0 +1,65 @@
+<!-- The browser's view of the game: a few exports and a framebuffer. -->
+
+<div class="import-[std::sync::{LazyLock, Mutex, MutexGuard}]"/>
+<div class="import-[crate::game::Game]"/>
+<div class="import-[crate::pilot]"/>
+<div class="import-[crate::render::{self, Canvas}]"/>
+
+<div class="global-GAME-[LazyLock::new(|| Mutex::new(Game::endless(1)))] type-[LazyLock<Mutex<Game>>]"/>
+<div class="global-CANVAS-[LazyLock::new(|| Mutex::new(Canvas::new()))] type-[LazyLock<Mutex<Canvas>>]"/>
+
+<div class="function-game returns-[MutexGuard<'static, Game>]">
+  <div class="return-[GAME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())]"/>
+</div>
+
+<div class="function-canvas returns-[MutexGuard<'static, Canvas>]">
+  <div class="return-[CANVAS.lock().unwrap_or_else(|poisoned| poisoned.into_inner())]"/>
+</div>
+
+<div class="function-tick expose prop-input-u32 prop-turn-f32">
+  <div class="run-[game().update(input, turn, 1.0 / 60.0)]"/>
+</div>
+
+<div class="function-tick_bot expose">
+  <div class="state-game-[game()]"/>
+  <div class="const-input-[pilot::steer(&game)]"/>
+  <div class="run-[game.update(input, 0.0, 1.0 / 60.0)]"/>
+</div>
+
+<div class="function-draw expose returns-[*const u32]">
+  <div class="state-canvas-[canvas()]"/>
+  <div class="run-[render::draw(&game(), &mut canvas)]"/>
+  <div class="return-[canvas.pixels.as_ptr()]"/>
+</div>
+
+<div class="function-take_events expose returns-u32">
+  <div class="return-[std::mem::take(&mut game().events)]"/>
+</div>
+
+Starts a new game. The page brings the dice and the score to beat.
+<div class="function-restart expose prop-seed-u32 prop-best-u32">
+  <div class="state-game-[Game::endless(seed)]"/>
+  <div class="if-[let Some(endless) = &mut game.endless]"><div class="set-[endless.best]-best"/></div>
+  <div class="run-[game.start()]"/>
+  <div class="set-[*self::game()]-game"/>
+</div>
+
+<div class="function-status expose returns-u32">
+  <div class="return-[game().status as u32]"/>
+</div>
+
+<div class="function-unclosed expose returns-u32">
+  <div class="return-[game().unclosed() as u32]"/>
+</div>
+
+<div class="function-score expose returns-u32">
+  <div class="return-[game().endless.as_ref().map_or(0, |endless| endless.score)]"/>
+</div>
+
+<div class="function-wave expose returns-u32">
+  <div class="return-[game().endless.as_ref().map_or(1, |endless| endless.wave)]"/>
+</div>
+
+<div class="function-theme expose returns-u32">
+  <div class="return-[game().theme() as u32 % 3]"/>
+</div>

@@ -1,0 +1,18 @@
+<!-- COM1. Logs go out, the page's pointer comes in. -->
+
+<div class="import-[crate::cpu::{read8, write8}]"/>
+
+<div class="const-PORT-0x3f8 type-u16"/>
+
+<div class="function-start export">
+  <div class="each-[(register, value)]-[[(1, 0), (3, 0x80), (0, 1), (1, 0), (3, 3), (2, 7), (4, 0x0b), (1, 1)]]">
+    <div class="run-[write8(PORT + register, value)]"/>
+  </div>
+</div>
+
+<div class="function-log export prop-line-text">
+  <div class="each-byte-[line.bytes().chain([b'\n'])]">
+    <div class="while-[read8(PORT + 5) & 0x20 == 0]"/>
+    <div class="run-[write8(PORT, byte)]"/>
+  </div>
+</div>

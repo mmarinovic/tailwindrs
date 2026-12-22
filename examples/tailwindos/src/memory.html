@@ -1,0 +1,52 @@
+<!-- The heap: one free list per power of two, filled from a pointer that only goes up. -->
+
+<div class="import-[core::alloc::{GlobalAlloc, Layout}]"/>
+<div class="import-[core::ptr::null_mut]"/>
+<div class="import-[core::sync::atomic::{AtomicU32, AtomicPtr, Ordering::Relaxed}]"/>
+
+<div class="const-START-0x0100_0000 type-u32"/>
+<div class="const-END-0x0400_0000 export type-u32"/>
+
+<div class="object-Heap">
+  <div class="has-next-AtomicU32"/>
+  <div class="has-used-AtomicU32"/>
+  <div class="has-free-[[AtomicPtr<u8>; 32]]"/>
+</div>
+
+<div class="global-HEAP-[Heap { next: AtomicU32::new(START), used: AtomicU32::new(0), free: [const { AtomicPtr::new(null_mut()) }; 32] }] type-Heap attr-global_allocator"/>
+
+<div class="function-order prop-layout-Layout returns-u32">
+  <div class="return-[layout.size().max(layout.align()).max(16).next_power_of_two().trailing_zeros()]"/>
+</div>
+
+A free block stores the address of the next one inside itself.
+<div class="!methods-[GlobalAlloc for Heap]">
+  <div class="!function-alloc reads-this prop-layout-Layout returns-[*mut u8]">
+    <div class="const-order-[order(layout)]"/>
+    <div class="const-size-[1u32 << order]"/>
+    <div class="const-list-[&this.free[order as usize]]"/>
+    <div class="const-block-[list.load(Relaxed)]"/>
+    <div class="if-[!block.is_null()]">
+      <div class="run-[list.store(unsafe { block.cast::<*mut u8>().read() }, Relaxed)]"/>
+      <div class="run-[this.used.fetch_add(size, Relaxed)]"/>
+      <div class="return-block"/>
+    </div>
+    <div class="const-start-[this.next.load(Relaxed).next_multiple_of(size)]"/>
+    <div class="if-[start + size > END]"><div class="return-[null_mut()]"/></div>
+    <div class="run-[this.next.store(start + size, Relaxed)]"/>
+    <div class="run-[this.used.fetch_add(size, Relaxed)]"/>
+    <div class="return-[start as *mut u8]"/>
+  </div>
+
+  <div class="!function-dealloc reads-this prop-block-[*mut u8] prop-layout-Layout">
+    <div class="const-order-[order(layout)]"/>
+    <div class="const-list-[&this.free[order as usize]]"/>
+    <div class="!run-[block.cast::<*mut u8>().write(list.load(Relaxed))]"/>
+    <div class="run-[list.store(block, Relaxed)]"/>
+    <div class="run-[this.used.fetch_sub(1 << order, Relaxed)]"/>
+  </div>
+</div>
+
+<div class="function-used export returns-u32">
+  <div class="return-[HEAP.used.load(Relaxed)]"/>
+</div>

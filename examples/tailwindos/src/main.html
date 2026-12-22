@@ -1,0 +1,81 @@
+<!-- TailwindOS: an operating system kernel in utility classes. -->
+
+<div class="crate-[no_std]"/>
+<div class="crate-[no_main]"/>
+
+<div class="extern-alloc"/>
+
+<div class="module-apps"/>
+<div class="module-boot"/>
+<div class="module-cpu"/>
+<div class="module-desktop"/>
+<div class="module-input"/>
+<div class="module-memory"/>
+<div class="module-screen"/>
+<div class="module-serial"/>
+<div class="module-theme"/>
+
+<div class="import-[alloc::format]"/>
+<div class="import-[core::panic::PanicInfo]"/>
+<div class="import-[desktop::Desktop]"/>
+<div class="import-[screen::{HEIGHT, Screen, WIDTH}]"/>
+
+<div class="const-BOOT_LOG-[[
+  "<!doctype html>",
+  "<html> mounted at 0x100000",
+  "<head> found, empty, moving on",
+  "interrupts: 3 connected, all of them rude",
+  "z-index: enough for everyone",
+  "node_modules: not found (good)",
+  "<body> ready",
+]] type-[[&str; 7]]"/>
+
+<div class="function-kernel_main expose">
+  <div class="run-[serial::start()]"/>
+  <div class="run-[cpu::start()]"/>
+  <div class="state-screen-[Screen::start()]"/>
+  <div class="run-[splash(&mut screen)]"/>
+  <div class="state-desktop-[Desktop::new(screen)]"/>
+  <div class="run-[serial::log("desktop mounted")]"/>
+  <div class="forever">
+    <div class="while-[let Some(event) = input::next()]"><div class="run-[desktop.handle(event)]"/></div>
+    <div class="run-[desktop.tick(cpu::milliseconds())]"/>
+    <div class="run-[desktop.paint()]"/>
+    <div class="run-[cpu::sleep()]"/>
+  </div>
+</div>
+
+<div class="function-splash changes-screen-Screen">
+  <div class="run-[screen.fill(0, 0, WIDTH, HEIGHT, theme::SLATE_950)]"/>
+  <div class="run-[screen.text(24, 20, theme::SKY_500, "TailwindOS 0.1.0")]"/>
+  <div class="each-[(index, line)]-[BOOT_LOG.iter().enumerate()]">
+    <div class="const-y-[56 + index as i32 * 20]"/>
+    <div class="run-[screen.text(24, y, theme::EMERALD_400, "[ ok ]")]"/>
+    <div class="run-[screen.text(88, y, theme::SLATE_300, line)]"/>
+    <div class="run-[screen.present_all()]"/>
+    <div class="run-[serial::log(line)]"/>
+    <div class="run-[cpu::wait(170)]"/>
+  </div>
+</div>
+
+The blue screen. bg-blue-600, to be exact.
+<div class="function-panic reads-info-PanicInfo returns-[!] attr-panic_handler">
+  <div class="const-message-[format!("{}", info.message())]"/>
+  <div class="run-[serial::log(&format!("panic: {info}"))]"/>
+  <div class="state-screen-[Screen::rescue()]"/>
+  <div class="run-[screen.fill(0, 0, WIDTH, HEIGHT, theme::BLUE_600)]"/>
+  <div class="each-[(y, line)]-[[
+    (90, ":("),
+    (140, "A problem has been detected and your div has been hidden to"),
+    (160, "prevent damage to your layout."),
+    (200, &message),
+    (240, "If this is the first time you have seen this screen, add a <div>."),
+    (260, "If you have seen it before, remove one."),
+    (300, "UNHANDLED_EXCEPTION_IN_UTILITY_CLASS"),
+    (360, "Press the restart button to try again. Nothing will change."),
+  ]]">
+    <div class="run-[screen.text(100, y, theme::WHITE, line)]"/>
+  </div>
+  <div class="run-[screen.present_all()]"/>
+  <div class="forever"><div class="run-[cpu::halt()]"/></div>
+</div>

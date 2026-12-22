@@ -1,0 +1,94 @@
+<!--
+  A Brainfuck interpreter, written in TailwindRS.
+  A Turing-complete language, implemented in utility classes.
+-->
+
+<div class="import-[std::collections::HashMap]"></div>
+
+<div class="function-matching_brackets reads-code-[u8[]] returns-[Result<HashMap<usize, usize>, text>]">
+  Pair every [ with its ] before running, so jumps are O(1).
+  <div class="state-jumps-[HashMap::new()]"></div>
+  <div class="state-open-[Vec::new()] type-[usize[]]"></div>
+  <div class="each-[(pc, byte)]-[code.iter().enumerate()]">
+    <div class="if-[*byte == b'[']">
+      <div class="run-[open.push(pc)]"></div>
+    </div>
+    <div class="else-if-[*byte == b']']">
+      <div class="const-start-[open.pop().ok_or(format!("unmatched ] at byte {pc}"))?]"></div>
+      <div class="run-[jumps.insert(start, pc)]"></div>
+      <div class="run-[jumps.insert(pc, start)]"></div>
+    </div>
+  </div>
+  <div class="if-[let Some(pc) = open.pop()]">
+    <div class="return-[Err(format!("unmatched [ at byte {pc}"))]"></div>
+  </div>
+  <div class="return-[Ok(jumps)]"></div>
+</div>
+
+<div class="function-run prop-source-text reads-input-[u8[]] returns-[Result<text, text>]">
+  <div class="const-code-[source.as_bytes()]"></div>
+  <div class="const-jumps-[matching_brackets(code)?]"></div>
+  <div class="state-tape-[vec![0u8; 30_000]]"></div>
+  <div class="state-pointer-[0usize]"></div>
+  <div class="state-pc-[0usize]"></div>
+  <div class="state-read-[0usize]"></div>
+  <div class="state-output-[String::new()]"></div>
+  <div class="state-steps-[0u64]"></div>
+
+  <div class="while-[pc < code.length]">
+    <div class="switch-[code[pc]]">
+      <div class="case-[b'>']">
+        <div class="set-pointer-[(pointer + 1) % tape.length]"></div>
+      </div>
+      <div class="case-[b'<']">
+        <div class="set-pointer-[(pointer + tape.length - 1) % tape.length]"></div>
+      </div>
+      <div class="case-[b'+']">
+        <div class="set-[tape[pointer]]-[tape[pointer].wrapping_add(1)]"></div>
+      </div>
+      <div class="case-[b'-']">
+        <div class="set-[tape[pointer]]-[tape[pointer].wrapping_sub(1)]"></div>
+      </div>
+      <div class="case-[b'.']">
+        <div class="run-[output.push(tape[pointer] as char)]"></div>
+      </div>
+      <div class="case-[b',']">
+        <div class="set-[tape[pointer]]-[input.get(read).copied().unwrap_or(0)]"></div>
+        <div class="set-read-[read + 1]"></div>
+      </div>
+      <div class="case-[b'[' if tape[pointer] == 0]">
+        <div class="set-pc-[jumps[&pc]]"></div>
+      </div>
+      <div class="case-[b']' if tape[pointer] != 0]">
+        <div class="set-pc-[jumps[&pc]]"></div>
+      </div>
+      <div class="default"></div>
+    </div>
+    <div class="set-pc-[pc + 1]"></div>
+    <div class="set-steps-[steps + 1]"></div>
+  </div>
+
+  <div class="debug:warn-["[tailwindrs] {steps} instructions executed"]"></div>
+  <div class="return-[Ok(output)]"></div>
+</div>
+
+<div class="app">
+  This program prints "Hello World!" and a newline.
+  <div class="const-hello-["++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."]"></div>
+  <div class="switch-[run(hello, b"")]">
+    <div class="case-[Ok(output)]"><div class="inline-{output}"></div></div>
+    <div class="case-[Err(message)]"><div class="warn-[error: {message}]"></div></div>
+  </div>
+
+  This one reverses its input: read until zero, then walk back.
+  <div class="const-reverse-[">,[>,]<[.<]"]"></div>
+  <div class="switch-[run(reverse, b"!sdrawkcab si sihT")]">
+    <div class="case-[Ok(output)]"><div class="text-{output}"></div></div>
+    <div class="case-[Err(message)]"><div class="warn-[error: {message}]"></div></div>
+  </div>
+
+  A broken program, to show the error path.
+  <div class="if-[let Err(message) = run("[[]", b"")]">
+    <div class="text-[rejected: {message}]"></div>
+  </div>
+</div>

@@ -1,0 +1,66 @@
+<!-- Interrupts push, the desktop pulls. -->
+
+<div class="import-[core::sync::atomic::{AtomicU32, Ordering::Relaxed}]"/>
+
+<div class="const-SIZE-1024 type-usize"/>
+<div class="global-QUEUE-[[const { AtomicU32::new(0) }; SIZE]] type-[[AtomicU32; SIZE]]"/>
+<div class="global-HEAD-[AtomicU32::new(0)] type-AtomicU32"/>
+<div class="global-TAIL-[AtomicU32::new(0)] type-AtomicU32"/>
+<div class="global-SHIFT-[AtomicU32::new(0)] type-AtomicU32"/>
+<div class="global-PACKET-[[const { AtomicU32::new(0) }; 6]] type-[[AtomicU32; 6]]"/>
+
+<div class="const-LOWER-[b"\0\x1b1234567890-=\x08\tqwertyuiop[]\n\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 "] type-[&[u8]]"/>
+<div class="const-UPPER-[b"\0\x1b!@#$%^&*()_+\x08\tQWERTYUIOP{}\n\0ASDFGHJKL:\"~\0|ZXCVBNM<>?\0*\0 "] type-[&[u8]]"/>
+
+<div class="object-Key export can-copy">
+  <div class="has-code-u8 export"/>
+  <div class="has-down-boolean export"/>
+  <div class="has-character-u8 export"/>
+</div>
+
+<div class="options-Event export">
+  <div class="option-[Key(Key)]"/>
+  <div class="option-[Pointer { x: number, y: number, pressed: boolean }]"/>
+</div>
+
+<div class="function-push export prop-value-u32">
+  <div class="const-head-[HEAD.load(Relaxed)]"/>
+  <div class="if-[head.wrapping_sub(TAIL.load(Relaxed)) < SIZE as u32]">
+    <div class="run-[QUEUE[head as usize % SIZE].store(value, Relaxed)]"/>
+    <div class="run-[HEAD.store(head.wrapping_add(1), Relaxed)]"/>
+  </div>
+</div>
+
+<div class="function-next export returns-[Event?]">
+  <div class="forever">
+    <div class="const-tail-[TAIL.load(Relaxed)]"/>
+    <div class="if-[tail == HEAD.load(Relaxed)]"><div class="return-None"/></div>
+    <div class="const-value-[QUEUE[tail as usize % SIZE].load(Relaxed)]"/>
+    <div class="run-[TAIL.store(tail.wrapping_add(1), Relaxed)]"/>
+    <div class="const-event-[if value & 0x100 == 0 { key(value as u8) } else { pointer(value & 0xff) }]"/>
+    <div class="if-[event.is_some()]"><div class="return-event"/></div>
+  </div>
+</div>
+
+<div class="function-key prop-scancode-u8 returns-[Event?]">
+  <div class="const-code-[scancode & 0x7f]"/>
+  <div class="const-down-[scancode < 0x80]"/>
+  <div class="if-[scancode >= 0xe0]"><div class="return-None"/></div>
+  <div class="if-[code == 0x2a || code == 0x36]">
+    <div class="run-[SHIFT.store(u32::from(down), Relaxed)]"/>
+    <div class="return-None"/>
+  </div>
+  <div class="const-table-[if SHIFT.load(Relaxed) == 1 { UPPER } else { LOWER }]"/>
+  <div class="return-[Some(Event::Key(Key { code, down, character: table.get(code as usize).copied().unwrap_or(0) }))]"/>
+</div>
+
+Five bytes: a marker with the button in it, then x and y in pieces of seven bits.
+<div class="function-pointer prop-byte-u32 returns-[Event?]">
+  <div class="const-count-[if byte >= 0x80 { 0 } else { PACKET[5].load(Relaxed) }]"/>
+  <div class="if-[count > 4 || (count == 0 && byte < 0x80)]"><div class="return-None"/></div>
+  <div class="run-[PACKET[count as usize].store(byte, Relaxed)]"/>
+  <div class="run-[PACKET[5].store(count + 1, Relaxed)]"/>
+  <div class="if-[count < 4]"><div class="return-None"/></div>
+  <div class="const-part-[|index: usize| (PACKET[index].load(Relaxed) << 7 | PACKET[index + 1].load(Relaxed)) as i32]"/>
+  <div class="return-[Some(Event::Pointer { x: part(1), y: part(3), pressed: PACKET[0].load(Relaxed) & 1 == 1 })]"/>
+</div>

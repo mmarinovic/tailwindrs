@@ -1,0 +1,78 @@
+<!-- The reason this operating system exists. -->
+
+<div class="import-[super::{App, Order}]"/>
+<div class="import-[crate::cpu]"/>
+<div class="import-[crate::input::Key]"/>
+<div class="import-[crate::screen::Screen]"/>
+<div class="import-[alloc::{string::String, vec::Vec}]"/>
+<div class="import-[divgeon::game::{BACK, FIRE, FORWARD, Game, LEFT, RIGHT, STRAFE_LEFT, STRAFE_RIGHT}]"/>
+<div class="import-[divgeon::render::{self, Canvas, HEIGHT, WIDTH}]"/>
+
+<div class="object-Divgeon export">
+  <div class="has-game-Game"/>
+  <div class="has-canvas-Canvas"/>
+  <div class="has-held-u32"/>
+  <div class="has-tapped-u32"/>
+  <div class="has-clock-u32"/>
+  <div class="has-scale-number"/>
+</div>
+
+<div class="methods-Divgeon">
+  <div class="function-new export returns-Self">
+    You opened it to play, so it skips the title screen.
+    <div class="state-game-[Game::new()]"/>
+    <div class="run-[game.start()]"/>
+    <div class="return-[Self { game, canvas: Canvas::new(), held: 0, tapped: 0, clock: cpu::milliseconds(), scale: 2 }]"/>
+  </div>
+</div>
+
+<div class="function-button prop-code-u8 returns-u32">
+  <div class="switch-code">
+    <div class="case-[0x11 | 0x48]"><div class="return-FORWARD"/></div>
+    <div class="case-[0x1f | 0x50]"><div class="return-BACK"/></div>
+    <div class="case-[0x10 | 0x4b]"><div class="return-LEFT"/></div>
+    <div class="case-[0x12 | 0x4d]"><div class="return-RIGHT"/></div>
+    <div class="case-0x1e"><div class="return-STRAFE_LEFT"/></div>
+    <div class="case-0x20"><div class="return-STRAFE_RIGHT"/></div>
+    <div class="case-[0x39 | 0x1c]"><div class="return-FIRE"/></div>
+    <div class="default"><div class="return-0"/></div>
+  </div>
+</div>
+
+<div class="methods-[App for Divgeon]">
+  <div class="function-name reads-this returns-[&'static str]"><div class="return-["divgeon"]"/></div>
+
+  <div class="function-size reads-this returns-[(number, number)]">
+    <div class="return-[(WIDTH as i32 * this.scale, HEIGHT as i32 * this.scale)]"/>
+  </div>
+
+  <div class="function-key changes-this prop-key-Key returns-[Order[]]">
+    <div class="const-button-[button(key.code)]"/>
+    <div class="if-[key.down]">
+      <div class="run-[this.held |= button]"/>
+      <div class="run-[this.tapped |= button]"/>
+    </div>
+    <div class="else"><div class="run-[this.held &= !button]"/></div>
+    <div class="return-[Vec::new()]"/>
+  </div>
+
+  <div class="function-click changes-this"><div class="run-[this.tapped |= FIRE]"/></div>
+  <div class="function-scale changes-this prop-scale-number"><div class="set-[this.scale]-scale"/></div>
+
+  The game runs at 60 steps a second however slowly the machine draws it.
+  <div class="function-tick changes-this prop-now-u32 prop-focused-boolean reads-_page-[text[]] returns-boolean">
+    <div class="if-[now - this.clock < 32]"><div class="return-false"/></div>
+    <div class="if-[!focused]"><div class="set-[this.held]-0"/></div>
+    <div class="const-steps-[((now - this.clock) * 60 / 1000).clamp(1, 8)]"/>
+    <div class="set-[this.clock]-now"/>
+    <div class="repeat-steps">
+      <div class="run-[this.game.update(this.held | core::mem::take(&mut this.tapped), 0.0, 1.0 / 60.0)]"/>
+    </div>
+    <div class="run-[render::draw(&this.game, &mut this.canvas)]"/>
+    <div class="return-true"/>
+  </div>
+
+  <div class="function-draw reads-this changes-screen-Screen prop-x-number prop-y-number prop-_dark-boolean">
+    <div class="run-[screen.picture(x, y, WIDTH as i32, this.scale, &this.canvas.pixels)]"/>
+  </div>
+</div>

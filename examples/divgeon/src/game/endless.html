@@ -1,0 +1,128 @@
+<!-- Infinite scroll. The page loads more elements, faster and faster, until you stop closing them. -->
+
+<div class="import-[super::{EVENT_WAVE, Game, Pickup, Treat}]"/>
+<div class="import-[crate::world::distance]"/>
+<div class="import-[crate::world::enemies::{Enemy, Kind}]"/>
+
+<div class="const-WAVE_TIME-[20.0] type-f32"/>
+<div class="const-STREAK_TIME-[2.5] export type-f32"/>
+<div class="const-CROWD-48 type-usize"/>
+
+<div class="object-Endless export">
+  <div class="has-score-u32 export"/>
+  <div class="has-best-u32 export"/>
+  <div class="has-closed-u32 export"/>
+  <div class="has-wave-u32 export"/>
+  <div class="has-wave_age-f32 export"/>
+  <div class="has-streak-u32 export"/>
+  <div class="has-streak_left-f32 export"/>
+  <div class="has-gained-u32 export"/>
+  <div class="has-next-f32"/>
+  <div class="has-here-[(number, number)]"/>
+  <div class="has-seed-u32"/>
+</div>
+
+<div class="methods-Endless">
+  <div class="function-new export prop-seed-u32 returns-Self">
+    <div class="return-[Self { score: 0, best: 0, closed: 0, wave: 1, wave_age: 0.0, streak: 0, streak_left: 0.0, gained: 0, next: 1.5, here: (0, 0), seed: seed | 1 }]"/>
+  </div>
+
+  <div class="function-reset export changes-this">
+    <div class="set-[*this]-[Self { best: this.best, ..Self::new(this.seed) }]"/>
+  </div>
+
+  Xorshift, so every game is different and every test is the same.
+  <div class="function-roll changes-this prop-sides-u32 returns-u32">
+    <div class="run-[this.seed ^= this.seed << 13]"/>
+    <div class="run-[this.seed ^= this.seed >> 17]"/>
+    <div class="run-[this.seed ^= this.seed << 5]"/>
+    <div class="return-[(this.seed >> 8) % sides]"/>
+  </div>
+
+  <div class="function-multiplier export reads-this returns-u32">
+    <div class="return-[(1 + this.streak / 4).min(5)]"/>
+  </div>
+
+  Counts the points for an element, and sometimes leaves something behind.
+  <div class="function-closed export changes-this reads-enemy-Enemy returns-[Pickup?]">
+    <div class="run-[this.closed += 1]"/>
+    <div class="run-[this.streak += 1]"/>
+    <div class="set-[this.streak_left]-STREAK_TIME"/>
+    <div class="set-[this.gained]-[enemy.kind.points() * this.multiplier()]"/>
+    <div class="run-[this.score += this.gained]"/>
+    <div class="const-treat-[match this.roll(100) { 0..9 => Treat::Heart, 9..14 => Treat::Scale150, _ => return None }]"/>
+    <div class="return-[Some(Pickup { x: enemy.x, y: enemy.y, treat, taken: false })]"/>
+  </div>
+
+  Later waves know more elements.
+  <div class="function-pick changes-this returns-Kind">
+    <div class="const-known-[(48 + this.wave * 14).min(100)]"/>
+    <div class="return-[match this.roll(known) {
+      0..40 => Kind::Unclosed,
+      40..62 => Kind::Button,
+      62..76 => Kind::Important,
+      76..88 => Kind::Img,
+      _ => Kind::Cookies,
+    }]"/>
+  </div>
+
+  Seconds until the next batch.
+  <div class="function-pause reads-this returns-f32">
+    <div class="return-[(2.8 - this.wave as f32 * 0.2).max(0.7)]"/>
+  </div>
+</div>
+
+<div class="methods-Game">
+  <div class="function-load_more export changes-this prop-dt-f32">
+    <div class="const-here-[(this.player.x as i32, this.player.y as i32)]"/>
+    <div class="const-crowd-[this.unclosed()]"/>
+    <div class="if-[let Some(endless) = &mut this.endless]">
+      <div class="if-[endless.here != here]">
+        <div class="set-[endless.here]-here"/>
+        <div class="run-[this.world.flow_to(here.0, here.1)]"/>
+      </div>
+      <div class="set-[endless.streak_left]-[(endless.streak_left - dt).max(0.0)]"/>
+      <div class="if-[endless.streak_left == 0.0]"><div class="set-[endless.streak]-0"/></div>
+      <div class="run-[endless.wave_age += dt]"/>
+      <div class="run-[endless.next -= dt]"/>
+      <div class="const-boss-[endless.wave_age >= WAVE_TIME && (endless.wave + 1) % 5 == 0]"/>
+      <div class="if-[endless.wave_age >= WAVE_TIME]">
+        <div class="run-[endless.wave += 1]"/>
+        <div class="set-[endless.wave_age]-[0.0]"/>
+        <div class="run-[this.events |= EVENT_WAVE]"/>
+      </div>
+      <div class="if-[boss || (endless.next <= 0.0 && crowd < CROWD)]">
+        <div class="set-[endless.next]-[endless.pause()]"/>
+        <div class="const-batch-[if boss { 1 } else { 1 + endless.roll(2 + endless.wave / 3) }]"/>
+        <div class="repeat-batch">
+          <div class="const-kind-[if boss { Kind::ZIndex } else { endless.pick() }]"/>
+          <div class="const-[(width, height)]-[this.world.size()]"/>
+          <div class="repeat-40">
+            <div class="const-[(x, y)]-[(endless.roll(width as u32) as i32, endless.roll(height as u32) as i32)]"/>
+            <div class="if-[!this.world.steps(x, y).is_some_and(|steps| (8..22).contains(&steps))]"><div class="continue"/></div>
+            <div class="state-enemy-[Enemy::new(kind, x as f32 + 0.5, y as f32 + 0.5)]"/>
+            <div class="set-[enemy.awake]-true"/>
+            <div class="run-[this.enemies.push(enemy)]"/>
+            <div class="break"/>
+          </div>
+        </div>
+      </div>
+      <div class="run-[this.enemies.retain(|enemy| enemy.open() || enemy.closing > 0.0)]"/>
+      <div class="run-[this.spread_out()]"/>
+    </div>
+  </div>
+
+  Two elements in the same place would look like one, so they push each other away.
+  <div class="function-spread_out changes-this">
+    <div class="each-index-[1..this.enemies.length]">
+      <div class="const-[(before, after)]-[this.enemies.split_at_mut(index)]"/>
+      <div class="const-enemy-[&mut after[0]]"/>
+      <div class="each-other-before">
+        <div class="const-gap-[distance(enemy.x, enemy.y, other.x, other.y)]"/>
+        <div class="if-[!(0.001..0.6).contains(&gap) || !enemy.open() || !other.open()]"><div class="continue"/></div>
+        <div class="const-push-[0.02 / gap]"/>
+        <div class="set-[(enemy.x, enemy.y)]-[this.world.slide(enemy.x, enemy.y, (enemy.x - other.x) * push, (enemy.y - other.y) * push, 0.3)]"/>
+      </div>
+    </div>
+  </div>
+</div>

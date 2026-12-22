@@ -1,0 +1,31 @@
+<!-- A shopping cart, with a discount for big orders. -->
+
+<div class="object-Product">
+  <div class="has-name-text"></div>
+  <div class="has-price-number"></div>
+</div>
+
+<div class="function-total reads-cart-[Product[]] returns-number">
+  <div class="state-sum-0"></div>
+  <div class="each-product-[cart]">
+    <div class="set-sum-[sum + product.price]"></div>
+  </div>
+  <div class="if-[sum > 100]">
+    <div class="return-[sum - 20]"></div>
+  </div>
+  <div class="return-sum"></div>
+</div>
+
+<div class="app">
+  <div class="const-cart-[[
+    Product { name: `Keyboard`, price: 80 },
+    Product { name: `Mouse`, price: 45 },
+  ]]"></div>
+
+  <div class="each-product-[&cart]">
+    <div class="text-[{product.name}: {product.price} euros]"></div>
+  </div>
+
+  The & lends the cart to the function, so we still have it afterwards.
+  <div class="text-[{cart.length} items, {total(&cart)} euros]"></div>
+</div>

@@ -1,0 +1,132 @@
+<!-- The grid: what is solid, what can be seen, and where everybody starts. -->
+
+<div class="module-enemies export"/>
+<div class="module-levels export"/>
+<div class="module-player export"/>
+
+<div class="import-[crate::prelude::*]"/>
+<div class="import-[crate::game::{Pickup, Treat}]"/>
+<div class="import-[enemies::{Enemy, Kind}]"/>
+<div class="import-[alloc::collections::VecDeque]"/>
+<div class="import-[levels::Level]"/>
+<div class="import-[player::Player]"/>
+
+<div class="object-World export can-default">
+  <div class="has-cells-[u8[][]] export"/>
+  <div class="has-exit-[(f32, f32)] export"/>
+  <div class="has-flow-[u16[][]]"/>
+</div>
+
+<div class="object-Spawn export">
+  <div class="has-world-World export"/>
+  <div class="has-player-Player export"/>
+  <div class="has-enemies-[Enemy[]] export"/>
+  <div class="has-pickups-[Pickup[]] export"/>
+</div>
+
+<div class="function-distance export prop-ax-f32 prop-ay-f32 prop-bx-f32 prop-by-f32 returns-f32">
+  <div class="return-[(ax - bx).hypot(ay - by)]"/>
+</div>
+
+<div class="const-WALLS-[b"#BRX"] export type-[&[u8]]"/>
+
+<div class="function-enemy export prop-cell-u8 prop-x-f32 prop-y-f32 returns-[Enemy?]">
+  <div class="const-kind-[match cell { b'd' => Kind::Unclosed, b'!' => Kind::Important, b'Z' => Kind::ZIndex, _ => return None }]"/>
+  <div class="return-[Some(Enemy::new(kind, x, y))]"/>
+</div>
+
+<div class="function-pickup export prop-cell-u8 prop-x-f32 prop-y-f32 returns-[Pickup?]">
+  <div class="const-treat-[match cell { b'+' => Treat::Heart, b'*' => Treat::Scale150, _ => return None }]"/>
+  <div class="return-[Some(Pickup { x, y, treat, taken: false })]"/>
+</div>
+
+<div class="methods-World">
+  <div class="function-spawn export reads-level-Level returns-Spawn">
+    <div class="state-spawn-[Spawn { world: Self::default(), player: Player::at(1.5, 1.5), enemies: Vec::new(), pickups: Vec::new() }]"/>
+    <div class="each-[(row, line)]-[level.rows.iter().enumerate()]">
+      <div class="state-cells-[line.as_bytes().to_vec()]"/>
+      <div class="each-[(column, cell)]-[cells.iter_mut().enumerate()]">
+        <div class="const-[(x, y)]-[(column as f32 + 0.5, row as f32 + 0.5)]"/>
+        <div class="switch-[*cell]">
+          <div class="case-[b'@']"><div class="set-[spawn.player]-[Player::at(x, y)]"/></div>
+          <div class="case-[b'X']"><div class="set-[spawn.world.exit]-[(x, y)]"/></div>
+          <div class="default">
+            <div class="run-[spawn.enemies.extend(enemy(*cell, x, y))]"/>
+            <div class="run-[spawn.pickups.extend(pickup(*cell, x, y))]"/>
+          </div>
+        </div>
+        <div class="if-[!WALLS.contains(cell)]"><div class="set-[*cell]-[b'.']"/></div>
+      </div>
+      <div class="run-[spawn.world.cells.push(cells)]"/>
+    </div>
+    <div class="return-spawn"/>
+  </div>
+
+  <div class="function-size export reads-this returns-[(number, number)]">
+    <div class="return-[(this.cells[0].length as i32, this.cells.length as i32)]"/>
+  </div>
+
+  <div class="function-at export reads-this prop-x-number prop-y-number returns-u8">
+    <div class="const-row-[usize::try_from(y).ok().and_then(|y| this.cells.get(y))]"/>
+    <div class="const-cell-[usize::try_from(x).ok().and_then(|x| row?.get(x))]"/>
+    <div class="return-[cell.copied().unwrap_or(b'#')]"/>
+  </div>
+
+  <div class="function-solid export reads-this prop-x-f32 prop-y-f32 returns-boolean">
+    <div class="return-[this.at(x.floor() as i32, y.floor() as i32) != b'.']"/>
+  </div>
+
+  <div class="function-fits export reads-this prop-x-f32 prop-y-f32 prop-radius-f32 returns-boolean">
+    <div class="return-[![(-radius, -radius), (radius, -radius), (-radius, radius), (radius, radius)]
+      .iter()
+      .any(|(dx, dy)| this.solid(x + dx, y + dy))]"/>
+  </div>
+
+  Try each axis on its own, so walking into a wall slides along it.
+  <div class="function-slide export reads-this prop-x-f32 prop-y-f32 prop-dx-f32 prop-dy-f32 prop-radius-f32 returns-[(f32, f32)]">
+    <div class="const-x-[if this.fits(x + dx, y, radius) { x + dx } else { x }]"/>
+    <div class="const-y-[if this.fits(x, y + dy, radius) { y + dy } else { y }]"/>
+    <div class="return-[(x, y)]"/>
+  </div>
+
+  <div class="function-sees export reads-this prop-ax-f32 prop-ay-f32 prop-bx-f32 prop-by-f32 returns-boolean">
+    <div class="const-steps-[(distance(ax, ay, bx, by) * 10.0).ceil().max(1.0)]"/>
+    <div class="each-step-[0..steps as u32]">
+      <div class="const-t-[step as f32 / steps]"/>
+      <div class="if-[this.solid(ax + (bx - ax) * t, ay + (by - ay) * t)]"><div class="return-false"/></div>
+    </div>
+    <div class="return-true"/>
+  </div>
+
+  Steps to the player from every cell. Follow the numbers down and you arrive.
+  <div class="function-flow_to export changes-this prop-x-number prop-y-number">
+    <div class="state-flow-[vec![vec![u16::MAX; this.cells[0].length]; this.cells.length]]"/>
+    <div class="state-queue-[VecDeque::from([(x, y)])]"/>
+    <div class="set-[flow[y as usize][x as usize]]-0"/>
+    <div class="while-[let Some((x, y)) = queue.pop_front()]">
+      <div class="const-steps-[flow[y as usize][x as usize] + 1]"/>
+      <div class="each-[(x, y)]-[[(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]]">
+        <div class="if-[this.at(x, y) == b'.' && flow[y as usize][x as usize] == u16::MAX]">
+          <div class="set-[flow[y as usize][x as usize]]-steps"/>
+          <div class="run-[queue.push_back((x, y))]"/>
+        </div>
+      </div>
+    </div>
+    <div class="set-[this.flow]-flow"/>
+  </div>
+
+  <div class="function-steps export reads-this prop-x-number prop-y-number returns-[u16?]">
+    <div class="const-row-[this.flow.get(usize::try_from(y).ok()?)?]"/>
+    <div class="return-[row.get(usize::try_from(x).ok()?).copied().filter(|steps| *steps < u16::MAX)]"/>
+  </div>
+
+  <div class="function-downhill export reads-this prop-x-f32 prop-y-f32 returns-[(f32, f32)?]">
+    <div class="const-[(x, y)]-[(x.floor() as i32, y.floor() as i32)]"/>
+    <div class="const-next-[[(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)].into_iter().filter_map(|(x, y)| Some((this.steps(x, y)?, x, y))).min()]"/>
+    <div class="return-[next.map(|(_, x, y)| (x as f32 + 0.5, y as f32 + 0.5))]"/>
+  </div>
+
+  <div class="function-touches_exit export reads-this prop-x-f32 prop-y-f32 returns-boolean">
+    <div class="return-[(x - this.exit.0).abs() < 1.0 && (y - this.exit.1).abs() < 1.0]"/>
+  </div>
+</div>

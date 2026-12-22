@@ -1,0 +1,63 @@
+<!-- Walls, 32 by 32, computed instead of drawn. -->
+
+<div class="[not(feature="std")]:import-[crate::prelude::*]"/>
+<div class="import-[super::palette::*]"/>
+
+<div class="const-GLYPH-[[
+  "................................",
+  "................................",
+  ".....##........##......##.......",
+  "....##........##........##......",
+  "...##........##..........##.....",
+  "..##........##............##....",
+  "...##......##............##.....",
+  "....##....##............##......",
+  ".....##..##............##.......",
+  "................................",
+]] type-[[&str; 10]]"/>
+
+<div class="function-grain prop-x-usize prop-y-usize returns-f32">
+  <div class="const-hash-[(x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663)) as u32]"/>
+  <div class="return-[0.88 + (hash.wrapping_mul(2_654_435_761) >> 24) as f32 / 255.0 * 0.24]"/>
+</div>
+
+<div class="function-glyph prop-x-usize prop-y-usize returns-boolean">
+  <div class="return-[GLYPH.get(y).is_some_and(|row| row.as_bytes()[x] == b'#')]"/>
+</div>
+
+<div class="function-bricks prop-x-usize prop-y-usize prop-level-usize returns-u32">
+  <div class="const-[(brick, mortar)]-[[(SKY_500, SKY_800), (EMERALD_700, EMERALD_900), (VIOLET_600, VIOLET_900)][level % 3]]"/>
+  <div class="const-shifted-[x + if y / 8 % 2 == 0 { 0 } else { 8 }]"/>
+  <div class="return-[if y % 8 == 0 || shifted % 16 == 0 { mortar } else { brick }]"/>
+</div>
+
+A rounded card with a border. The most popular wall on the internet.
+<div class="function-card prop-x-usize prop-y-usize prop-border-u32 prop-fill-u32 returns-u32">
+  <div class="const-[(edge_x, edge_y)]-[(x.min(31 - x), y.min(31 - y))]"/>
+  <div class="if-[edge_x + edge_y < 3]"><div class="return-SLATE_950"/></div>
+  <div class="if-[edge_x < 2 || edge_y < 2 || edge_x + edge_y < 6]"><div class="return-border"/></div>
+  <div class="return-[if (11..21).contains(&y) && glyph(x, y - 11) { WHITE } else { fill }]"/>
+</div>
+
+<div class="function-door prop-x-usize prop-y-usize prop-time-f32 prop-locked-boolean returns-u32">
+  <div class="const-[(frame, dim, lit)]-[if locked { (RED_800, SLATE_900, RED_500) } else { (EMERALD_400, EMERALD_900, WHITE) }]"/>
+  <div class="if-[x < 3 || x > 28 || y < 3]"><div class="return-frame"/></div>
+  <div class="if-[(11..21).contains(&y) && glyph(x, y - 11)]"><div class="return-lit"/></div>
+  <div class="const-wave-[(y as f32 * 0.5 - time * 6.0).sin()]"/>
+  <div class="return-[if !locked && wave > 0.4 { EMERALD_700 } else { dim }]"/>
+</div>
+
+<div class="function-wall export prop-cell-u8 prop-level-usize prop-u-f32 prop-v-f32 prop-time-f32 prop-locked-boolean prop-light-f32 returns-u32">
+  <div class="const-[(x, y)]-[(((u * 32.0) as usize).min(31), ((v * 32.0) as usize).min(31))]"/>
+  <div class="switch-cell">
+    <div class="case-[b'X']"><div class="return-[shade(door(x, y, time, locked), light.max(if locked { 0.3 } else { 0.85 }))]"/></div>
+    <div class="case-[b'B']"><div class="return-[shade(card(x, y, INDIGO_500, INDIGO_800), light * grain(x, y))]"/></div>
+    <div class="case-[b'R']"><div class="return-[shade(card(x, y, PINK_500, ROSE_800), light * grain(x, y))]"/></div>
+    <div class="default"><div class="return-[shade(bricks(x, y, level), light * grain(x, y))]"/></div>
+  </div>
+</div>
+
+The checkerboard that means "transparent", so technically there is no floor.
+<div class="function-floor export prop-x-f32 prop-y-f32 returns-u32">
+  <div class="return-[if ((x * 2.0).floor() + (y * 2.0).floor()).rem_euclid(2.0) < 1.0 { SLATE_700 } else { SLATE_800 }]"/>
+</div>

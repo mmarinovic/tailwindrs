@@ -1,0 +1,288 @@
+<!--
+  The rules. In the campaign you close every div and leave through <main>.
+  In endless mode the page keeps loading more of them, and you count points.
+-->
+
+<div class="module-endless export"/>
+
+<div class="import-[crate::prelude::*]"/>
+<div class="import-[crate::pilot]"/>
+<div class="import-[crate::world::enemies::{Action, Enemy}]"/>
+<div class="import-[crate::world::levels::{ARENA, LEVELS, Level}]"/>
+<div class="import-[endless::Endless]"/>
+<div class="import-[crate::world::player::Player]"/>
+<div class="import-[crate::world::{World, distance}]"/>
+
+<div class="const-FORWARD-1 export type-u32"/>
+<div class="const-BACK-2 export type-u32"/>
+<div class="const-LEFT-4 export type-u32"/>
+<div class="const-RIGHT-8 export type-u32"/>
+<div class="const-STRAFE_LEFT-16 export type-u32"/>
+<div class="const-STRAFE_RIGHT-32 export type-u32"/>
+<div class="const-FIRE-64 export type-u32"/>
+
+<div class="const-EVENT_SHOOT-1 export type-u32"/>
+<div class="const-EVENT_HIT-2 export type-u32"/>
+<div class="const-EVENT_CLOSED-4 export type-u32"/>
+<div class="const-EVENT_HURT-8 export type-u32"/>
+<div class="const-EVENT_PICKUP-16 export type-u32"/>
+<div class="const-EVENT_EXIT_OPEN-32 export type-u32"/>
+<div class="const-EVENT_LEVEL-64 export type-u32"/>
+<div class="const-EVENT_DEAD-128 export type-u32"/>
+<div class="const-EVENT_WON-256 export type-u32"/>
+<div class="const-EVENT_WAVE-512 export type-u32"/>
+
+<div class="options-Status export can-[copy, print, compare]">
+  <div class="option-Title"/>
+  <div class="option-Playing"/>
+  <div class="option-Dead"/>
+  <div class="option-Won"/>
+</div>
+
+<div class="object-Shot export">
+  <div class="has-x-f32 export"/>
+  <div class="has-y-f32 export"/>
+  <div class="has-dx-f32 export"/>
+  <div class="has-dy-f32 export"/>
+  <div class="has-hostile-boolean export"/>
+  <div class="has-big-boolean export"/>
+  <div class="has-spent-boolean export"/>
+</div>
+
+<div class="options-Treat export can-[copy, compare]">
+  <div class="option-Heart"/>
+  <div class="option-Scale150"/>
+</div>
+
+<div class="object-Pickup export">
+  <div class="has-x-f32 export"/>
+  <div class="has-y-f32 export"/>
+  <div class="has-treat-Treat export"/>
+  <div class="has-taken-boolean export"/>
+</div>
+
+<div class="object-Game export">
+  <div class="has-status-Status export"/>
+  <div class="has-level-usize export"/>
+  <div class="has-world-World export"/>
+  <div class="has-player-Player export"/>
+  <div class="has-enemies-[Enemy[]] export"/>
+  <div class="has-shots-[Shot[]] export"/>
+  <div class="has-pickups-[Pickup[]] export"/>
+  <div class="has-time-f32 export"/>
+  <div class="has-level_time-f32 export"/>
+  <div class="has-events-u32 export"/>
+  <div class="has-endless-[Endless?] export"/>
+  <div class="has-fire_held-boolean"/>
+</div>
+
+<div class="methods-[Default for Game]">
+  <div class="function-default returns-Self">
+    <div class="return-[Self::new()]"/>
+  </div>
+</div>
+
+<div class="methods-Game">
+  <div class="function-new export returns-Self">
+    <div class="state-game-[Self {
+      status: Status::Title,
+      level: 0,
+      world: World::default(),
+      player: Player::at(0.0, 0.0),
+      enemies: Vec::new(),
+      shots: Vec::new(),
+      pickups: Vec::new(),
+      time: 0.0,
+      level_time: 0.0,
+      events: 0,
+      endless: None,
+      fire_held: false,
+    }]"/>
+    <div class="run-[game.load(0)]"/>
+    <div class="return-game"/>
+  </div>
+
+  <div class="function-endless export prop-seed-u32 returns-Self">
+    <div class="state-game-[Self::new()]"/>
+    <div class="set-[game.endless]-[Some(Endless::new(seed))]"/>
+    <div class="run-[game.load(0)]"/>
+    <div class="return-game"/>
+  </div>
+
+  <div class="function-map export reads-this returns-[&'static Level]">
+    <div class="return-[if this.endless.is_some() { &ARENA } else { &LEVELS[this.level] }]"/>
+  </div>
+
+  The colour of the walls.
+  <div class="function-theme export reads-this returns-usize">
+    <div class="return-[this.endless.as_ref().map_or(this.level, |endless| (endless.wave as usize - 1) / 2)]"/>
+  </div>
+
+  <div class="function-start export changes-this">
+    <div class="run-[this.load(0)]"/>
+    <div class="set-[this.status]-[Status::Playing]"/>
+  </div>
+
+  <div class="function-load export changes-this prop-level-usize">
+    <div class="set-[this.level]-level"/>
+    <div class="const-spawn-[World::spawn(this.map())]"/>
+    <div class="set-[this.world]-[spawn.world]"/>
+    <div class="set-[this.player]-[spawn.player]"/>
+    <div class="set-[this.enemies]-[spawn.enemies]"/>
+    <div class="set-[this.pickups]-[spawn.pickups]"/>
+    <div class="set-[this.level_time]-[0.0]"/>
+    <div class="run-[this.shots.clear()]"/>
+    <div class="if-[let Some(endless) = &mut this.endless]"><div class="run-[endless.reset()]"/></div>
+  </div>
+
+  <div class="function-unclosed export reads-this returns-usize">
+    <div class="return-[this.enemies.iter().filter(|enemy| enemy.open()).count()]"/>
+  </div>
+
+  <div class="function-update export changes-this prop-input-u32 prop-turn-f32 prop-dt-f32">
+    <div class="const-pressed-[input & FIRE != 0 && !this.fire_held]"/>
+    <div class="set-[this.fire_held]-[input & FIRE != 0]"/>
+    <div class="set-[this.time]-[this.time + dt]"/>
+    <div class="switch-[this.status]">
+      <div class="case-[Status::Title]">
+        Nobody is playing, so the bot shows off.
+        <div class="if-pressed"><div class="run-[this.start()]"/></div>
+        <div class="else">
+          <div class="const-demo-[pilot::steer(this)]"/>
+          <div class="run-[this.simulate(demo, dt)]"/>
+          <div class="set-[this.events]-0"/>
+          <div class="if-[this.status != Status::Title]">
+            <div class="run-[this.load(0)]"/>
+            <div class="set-[this.status]-[Status::Title]"/>
+          </div>
+        </div>
+      </div>
+      <div class="case-[Status::Playing]">
+        <div class="set-[this.player.angle]-[this.player.angle + turn]"/>
+        <div class="run-[this.simulate(input, dt)]"/>
+      </div>
+      Whoever just died was probably still shooting, so wait for them to notice.
+      <div class="case-[Status::Dead]">
+        <div class="set-[this.level_time]-[this.level_time + dt]"/>
+        <div class="if-[pressed && this.level_time > 0.8]">
+          <div class="run-[this.load(this.level)]"/>
+          <div class="set-[this.status]-[Status::Playing]"/>
+        </div>
+      </div>
+      <div class="case-[Status::Won]">
+        <div class="if-pressed"><div class="run-[this.start()]"/></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="function-simulate changes-this prop-input-u32 prop-dt-f32">
+    <div class="set-[this.level_time]-[this.level_time + dt]"/>
+    <div class="if-[this.player.act(input, &this.world, dt)]">
+      <div class="const-player-[&this.player]"/>
+      <div class="run-[this.shots.push(Shot {
+        x: player.x,
+        y: player.y,
+        dx: player.angle.cos() * 11.0,
+        dy: player.angle.sin() * 11.0,
+        hostile: false,
+        big: player.scale_150 > 0.0,
+        spent: false,
+      })]"/>
+      <div class="run-[this.events |= EVENT_SHOOT]"/>
+    </div>
+    <div class="run-[this.load_more(dt)]"/>
+    <div class="run-[this.move_enemies(dt)]"/>
+    <div class="run-[this.move_shots(dt)]"/>
+    <div class="run-[this.collect()]"/>
+    <div class="if-[this.player.health <= 0]">
+      <div class="set-[this.player.health]-0"/>
+      <div class="set-[this.status]-[Status::Dead]"/>
+      <div class="set-[this.level_time]-[0.0]"/>
+      <div class="run-[this.events |= EVENT_DEAD]"/>
+    </div>
+    <div class="else-if-[this.endless.is_none() && this.unclosed() == 0 && this.world.touches_exit(this.player.x, this.player.y)]">
+      <div class="run-[this.leave()]"/>
+    </div>
+  </div>
+
+  <div class="function-leave changes-this">
+    <div class="if-[this.level + 1 == LEVELS.length]">
+      <div class="set-[this.status]-[Status::Won]"/>
+      <div class="run-[this.events |= EVENT_WON]"/>
+    </div>
+    <div class="else">
+      <div class="const-health-[this.player.health]"/>
+      <div class="run-[this.load(this.level + 1)]"/>
+      <div class="set-[this.player.health]-[health.max(60)]"/>
+      <div class="run-[this.events |= EVENT_LEVEL]"/>
+    </div>
+  </div>
+
+  <div class="function-hurt_player changes-this prop-damage-number">
+    <div class="run-[this.player.health -= damage]"/>
+    <div class="set-[this.player.hurt]-[0.35]"/>
+    <div class="run-[this.events |= EVENT_HURT]"/>
+  </div>
+
+  <div class="function-move_enemies changes-this prop-dt-f32">
+    <div class="state-damage-0"/>
+    <div class="each-enemy-[this.enemies.iter_mut()]">
+      <div class="switch-[enemy.think(&this.world, &this.player, dt)]">
+        <div class="case-[Action::Idle]"/>
+        <div class="case-[Action::Bite(amount)]"><div class="run-[damage += amount]"/></div>
+        <div class="case-[Action::Throw(dx, dy)]">
+          <div class="run-[this.shots.push(Shot { x: enemy.x, y: enemy.y, dx, dy, hostile: true, big: false, spent: false })]"/>
+        </div>
+      </div>
+    </div>
+    <div class="if-[damage > 0]"><div class="run-[this.hurt_player(damage)]"/></div>
+  </div>
+
+  <div class="function-move_shots changes-this prop-dt-f32">
+    <div class="state-damage-0"/>
+    <div class="each-shot-[this.shots.iter_mut()]">
+      <div class="run-[shot.x += shot.dx * dt]"/>
+      <div class="run-[shot.y += shot.dy * dt]"/>
+      <div class="if-[this.world.solid(shot.x, shot.y)]">
+        <div class="set-[shot.spent]-true"/>
+      </div>
+      <div class="else-if-[shot.hostile]">
+        <div class="if-[distance(shot.x, shot.y, this.player.x, this.player.y) < 0.4]">
+          <div class="set-[shot.spent]-true"/>
+          <div class="run-[damage += 9]"/>
+        </div>
+      </div>
+      <div class="else-if-[let Some(enemy) = this.enemies.iter_mut().find(|enemy| enemy.open() && distance(shot.x, shot.y, enemy.x, enemy.y) < enemy.kind.radius() + 0.15)]">
+        <div class="set-[shot.spent]-true"/>
+        <div class="run-[this.events |= EVENT_HIT]"/>
+        <div class="if-[enemy.close(if shot.big { 2 } else { 1 })]">
+          <div class="if-[let Some(endless) = &mut this.endless]">
+            <div class="run-[this.pickups.extend(endless.closed(enemy))]"/>
+          </div>
+          <div class="run-[this.events |= EVENT_CLOSED]"/>
+        </div>
+      </div>
+    </div>
+    <div class="run-[this.shots.retain(|shot| !shot.spent)]"/>
+    <div class="if-[this.endless.is_none() && this.events & EVENT_CLOSED != 0 && this.unclosed() == 0]">
+      <div class="run-[this.events |= EVENT_EXIT_OPEN]"/>
+    </div>
+    <div class="if-[damage > 0]"><div class="run-[this.hurt_player(damage)]"/></div>
+  </div>
+
+  <div class="function-collect changes-this">
+    <div class="each-pickup-[this.pickups.iter_mut()]">
+      <div class="if-[distance(pickup.x, pickup.y, this.player.x, this.player.y) > 0.6]"><div class="continue"/></div>
+      <div class="switch-[pickup.treat]">
+        <div class="case-[Treat::Heart if this.player.health >= 100]"><div class="continue"/></div>
+        <div class="case-[Treat::Heart]">
+          <div class="set-[this.player.health]-[(this.player.health + 30).min(100)]"/>
+        </div>
+        <div class="case-[Treat::Scale150]"><div class="set-[this.player.scale_150]-[12.0]"/></div>
+      </div>
+      <div class="set-[pickup.taken]-true"/>
+      <div class="run-[this.events |= EVENT_PICKUP]"/>
+    </div>
+    <div class="run-[this.pickups.retain(|pickup| !pickup.taken)]"/>
+  </div>
+</div>

@@ -1,0 +1,15 @@
+<!-- The game as a library. Without the std feature it runs on bare metal, which TailwindOS took as a dare. -->
+
+<div class="[not(feature="std")]:crate-[no_std]"/>
+
+<div class="extern-alloc"/>
+<div class="[feature=std]:import-[libm as _]"/>
+
+<div class="module-game export"/>
+<div class="[not(feature="std")]:module-math"/>
+<div class="module-pilot export"/>
+<div class="module-prelude"/>
+<div class="module-render export"/>
+<div class="[feature=std]:module-web"/>
+<div class="module-world export"/>
+<div class="test:module-tests"/>

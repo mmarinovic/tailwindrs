@@ -1,0 +1,48 @@
+<!-- What an app is, and what it may ask of the desktop. -->
+
+<div class="module-divgeon"/>
+<div class="module-elements"/>
+<div class="module-files"/>
+<div class="module-terminal"/>
+
+<div class="import-[crate::input::Key]"/>
+<div class="import-[crate::screen::Screen]"/>
+<div class="import-[alloc::{boxed::Box, string::String, vec::Vec}]"/>
+
+<div class="options-Order export">
+  <div class="option-[Open(text)]"/>
+  <div class="option-[Background(text, u32)]"/>
+  <div class="option-[Dark(boolean)]"/>
+  <div class="option-[Radius(number)]"/>
+  <div class="option-Grid"/>
+  <div class="option-Hidden"/>
+  <div class="option-Center"/>
+  <div class="option-[Translate(number, number)]"/>
+  <div class="option-[Bounce(boolean)]"/>
+  <div class="option-[Scale(number)]"/>
+</div>
+
+<div class="interface-App export">
+  <div class="function-name reads-this returns-[&'static str]"/>
+  <div class="function-size reads-this returns-[(number, number)]"/>
+  <div class="function-draw reads-this changes-screen-Screen prop-x-number prop-y-number prop-dark-boolean"/>
+
+  Returns true when the window needs a new coat of paint.
+  <div class="function-tick changes-this prop-_now-u32 prop-_focused-boolean reads-_page-[text[]] returns-boolean">
+    <div class="return-false"/>
+  </div>
+  <div class="function-key changes-this prop-_key-Key returns-[Order[]]">
+    <div class="return-[Vec::new()]"/>
+  </div>
+  <div class="function-click changes-this">Most apps ignore this.</div>
+  <div class="function-scale changes-this prop-_scale-number">And this.</div>
+</div>
+
+<div class="function-open export prop-name-text returns-[Box<dyn App>?]">
+  <div class="switch-name">
+    <div class="case-["terminal"]"><div class="return-[Some(Box::new(terminal::Terminal::new()))]"/></div>
+    <div class="case-["divgeon"]"><div class="return-[Some(Box::new(divgeon::Divgeon::new()))]"/></div>
+    <div class="case-["elements"]"><div class="return-[Some(Box::new(elements::Elements::new()))]"/></div>
+    <div class="default"><div class="return-None"/></div>
+  </div>
+</div>

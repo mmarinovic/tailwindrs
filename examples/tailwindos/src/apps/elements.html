@@ -1,0 +1,36 @@
+<!-- The inspector. It inspects the desktop it is on, including itself. -->
+
+<div class="import-[super::App]"/>
+<div class="import-[crate::screen::Screen]"/>
+<div class="import-[crate::theme]"/>
+<div class="import-[alloc::{string::String, vec::Vec}]"/>
+
+<div class="const-SIZE-[(332, 180)] type-[(number, number)]"/>
+
+<div class="object-Elements export">
+  <div class="has-lines-[text[]]"/>
+</div>
+
+<div class="methods-Elements">
+  <div class="function-new export returns-Self"><div class="return-[Self { lines: Vec::new() }]"/></div>
+</div>
+
+<div class="methods-[App for Elements]">
+  <div class="function-name reads-this returns-[&'static str]"><div class="return-["elements"]"/></div>
+  <div class="function-size reads-this returns-[(number, number)]"><div class="return-SIZE"/></div>
+
+  <div class="function-tick changes-this prop-_now-u32 prop-_focused-boolean reads-page-[text[]] returns-boolean">
+    <div class="if-[this.lines == page]"><div class="return-false"/></div>
+    <div class="set-[this.lines]-[page.to_vec()]"/>
+    <div class="return-true"/>
+  </div>
+
+  <div class="function-draw reads-this changes-screen-Screen prop-x-number prop-y-number prop-dark-boolean">
+    <div class="const-[(paper, tag, class)]-[if dark { (theme::SLATE_950, theme::SKY_500, theme::ORANGE_300) } else { (theme::WHITE, theme::SKY_800, theme::ORANGE_700) }]"/>
+    <div class="run-[screen.fill(x, y, SIZE.0, SIZE.1, paper)]"/>
+    <div class="each-[(index, line)]-[this.lines.iter().enumerate()]">
+      <div class="const-color-[if line.trim_start().starts_with('<') { tag } else { class }]"/>
+      <div class="run-[screen.text(x + 6, y + 4 + index as i32 * 16, color, line)]"/>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,279 @@
+<!-- The window manager. Everything is absolutely positioned, like it is 2004. -->
+
+<div class="module-window export"/>
+
+<div class="import-[crate::apps::{self, Order}]"/>
+<div class="import-[crate::input::Event]"/>
+<div class="import-[crate::memory]"/>
+<div class="import-[crate::screen::{ALL, HEIGHT, Rect, Screen, WIDTH}]"/>
+<div class="import-[crate::serial]"/>
+<div class="import-[crate::theme]"/>
+<div class="import-[alloc::{format, string::String, vec, vec::Vec}]"/>
+<div class="import-[divgeon::render::sprites]"/>
+<div class="import-[window::{TITLE, Window}]"/>
+
+<div class="const-DOCK-28 type-number"/>
+<div class="const-CURSOR-[(20, 24)] type-[(number, number)]"/>
+
+<div class="object-Desktop export">
+  <div class="has-screen-Screen"/>
+  <div class="has-windows-[Window[]]"/>
+  <div class="has-dirty-[Rect[]]"/>
+  <div class="has-pointer-[(number, number)]"/>
+  <div class="has-pressed-boolean"/>
+  <div class="has-focus-[&'static str]"/>
+  <div class="has-drag-[(number, number)?]"/>
+  <div class="has-background-[(text, u32)]"/>
+  <div class="has-dark-boolean"/>
+  <div class="has-radius-number"/>
+  <div class="has-clock-u32"/>
+  <div class="has-second-u32"/>
+</div>
+
+<div class="methods-Desktop">
+  <div class="function-new export prop-screen-Screen returns-Self">
+    <div class="state-desktop-[Self {
+      screen,
+      windows: Vec::new(),
+      dirty: vec![ALL],
+      pointer: (WIDTH / 2, HEIGHT / 2),
+      pressed: false,
+      focus: "terminal",
+      drag: None,
+      background: (String::from("pink-500"), theme::PINK_500),
+      dark: true,
+      radius: 8,
+      clock: 0,
+      second: 0,
+    }]"/>
+    <div class="each-[(name, x, y)]-[[("elements", 442, 200), ("terminal", 16, 40)]]">
+      <div class="if-[let Some(app) = apps::open(name)]"><div class="run-[desktop.windows.push(Window::new(app, x, y))]"/></div>
+    </div>
+    <div class="return-desktop"/>
+  </div>
+
+  <div class="function-soil changes-this prop-area-Rect">
+    <div class="const-area-[area.overlap(ALL)]"/>
+    <div class="if-[!area.empty() && !this.dirty.contains(&area)]"><div class="run-[this.dirty.push(area)]"/></div>
+  </div>
+
+  <div class="function-dock_items returns-[[(&'static str, number, number); 3]]">
+    <div class="return-[[("terminal", 104, 80), ("divgeon", 188, 72), ("elements", 264, 80)]]"/>
+  </div>
+
+  <div class="function-raise changes-this prop-index-usize">
+    <div class="const-window-[this.windows.remove(index)]"/>
+    <div class="set-[this.focus]-[window.app.name()]"/>
+    <div class="run-[this.windows.push(window)]"/>
+    <div class="run-[this.soil(ALL)]"/>
+  </div>
+
+  Focus the window if there is one, or make one.
+  <div class="function-open changes-this prop-name-text">
+    <div class="if-[let Some(index) = this.windows.iter().position(|window| window.app.name() == name)]">
+      <div class="run-[this.raise(index)]"/>
+      <div class="return"/>
+    </div>
+    <div class="if-[let Some(app) = apps::open(name)]">
+      <div class="set-[this.focus]-[app.name()]"/>
+      <div class="const-step-[this.windows.length as i32 * 24]"/>
+      <div class="state-window-[Window::new(app, 90 + step, 40 + step)]"/>
+      <div class="if-[name === "divgeon"]"><div class="run-[window.obey(&Order::Center)]"/></div>
+      <div class="run-[this.windows.push(window)]"/>
+      <div class="run-[this.soil(ALL)]"/>
+      <div class="run-[serial::log(&format!("opened {name}"))]"/>
+    </div>
+  </div>
+
+  Closing the focused window hands the keyboard to the one in front.
+  <div class="function-remove changes-this prop-index-usize">
+    <div class="const-window-[this.windows.remove(index)]"/>
+    <div class="if-[window.app.name() == this.focus]">
+      <div class="set-[this.focus]-[this.windows.last().map_or("", |window| window.app.name())]"/>
+    </div>
+    <div class="run-[serial::log(&format!("closed {}", window.app.name()))]"/>
+    <div class="run-[this.soil(ALL)]"/>
+  </div>
+
+  <div class="function-focused changes-this returns-[Option<&mut Window>]">
+    <div class="const-focus-[this.focus]"/>
+    <div class="return-[this.windows.iter_mut().find(|window| window.app.name() == focus)]"/>
+  </div>
+
+  <div class="function-handle export changes-this prop-event-Event">
+    <div class="switch-event">
+      <div class="case-[Event::Key(key)]">
+        <div class="const-orders-[match this.focused() { Some(window) => window.app.key(key), None => Vec::new() }]"/>
+        <div class="each-order-orders"><div class="run-[this.obey(order)]"/></div>
+        <div class="if-[let Some(area) = this.focused().map(|window| window.content())]"><div class="run-[this.soil(area)]"/></div>
+      </div>
+      <div class="case-[Event::Pointer { x, y, pressed }]">
+        <div class="const-was-[this.pointer]"/>
+        <div class="set-[this.pointer]-[(x.clamp(0, WIDTH - 1), y.clamp(0, HEIGHT - 1))]"/>
+        <div class="if-[was != this.pointer]">
+          <div class="run-[this.soil(Rect::new(was.0 - 8, was.1, CURSOR.0, CURSOR.1))]"/>
+          <div class="run-[this.soil(Rect::new(this.pointer.0 - 8, this.pointer.1, CURSOR.0, CURSOR.1))]"/>
+        </div>
+        <div class="if-[pressed && !this.pressed]"><div class="run-[this.press()]"/></div>
+        <div class="if-[!pressed]"><div class="set-[this.drag]-None"/></div>
+        <div class="set-[this.pressed]-pressed"/>
+        <div class="if-[let (Some((dx, dy)), Some(window)) = (this.drag, this.windows.last_mut())]">
+          <div class="const-before-[window.area()]"/>
+          <div class="run-[window.place(this.pointer.0 - dx, this.pointer.1 - dy)]"/>
+          <div class="const-after-[window.area()]"/>
+          <div class="if-[before != after]">
+            <div class="run-[this.soil(before)]"/>
+            <div class="run-[this.soil(after)]"/>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="function-press changes-this">
+    <div class="const-[(x, y)]-[this.pointer]"/>
+    <div class="if-[y >= HEIGHT - DOCK]">
+      <div class="if-[let Some((name, _, _)) = Self::dock_items().iter().find(|(_, left, width)| (*left..left + width).contains(&x))]">
+        <div class="run-[this.open(name)]"/>
+      </div>
+      <div class="return"/>
+    </div>
+    <div class="const-[Some(index)]-[this.windows.iter().rposition(|window| window.area().contains(x, y)) else { return }]"/>
+    <div class="if-[index + 1 != this.windows.length || this.windows[index].app.name() != this.focus]"><div class="run-[this.raise(index)]"/></div>
+    <div class="const-window-[&this.windows[this.windows.length - 1]]"/>
+    <div class="const-area-[window.area()]"/>
+    <div class="if-[y < area.y + TITLE]">
+      <div class="if-[x < area.x + 26]">
+        <div class="run-[this.remove(this.windows.length - 1)]"/>
+      </div>
+      <div class="else"><div class="set-[this.drag]-[Some((x - window.x, y - window.y))]"/></div>
+    </div>
+    <div class="else"><div class="run-[this.click()]"/></div>
+  </div>
+
+  <div class="function-click changes-this">
+    <div class="if-[let Some(window) = this.windows.last_mut()]"><div class="run-[window.app.click()]"/></div>
+  </div>
+
+  The window a class applies to: the frontmost one that is not the terminal it was typed in.
+  <div class="function-subject reads-this returns-[usize?]">
+    <div class="const-last-[this.windows.length.checked_sub(1)?]"/>
+    <div class="return-[Some(this.windows.iter().rposition(|window| window.app.name() != "terminal").unwrap_or(last))]"/>
+  </div>
+
+  <div class="function-obey changes-this prop-order-Order">
+    <div class="run-[this.soil(ALL)]"/>
+    <div class="const-subject-[this.subject()]"/>
+    <div class="switch-order">
+      <div class="case-[Order::Open(name)]"><div class="run-[this.open(&name)]"/></div>
+      <div class="case-[Order::Background(name, color)]"><div class="set-[this.background]-[(name, color)]"/></div>
+      <div class="case-[Order::Dark(dark)]"><div class="set-[this.dark]-dark"/></div>
+      <div class="case-[Order::Radius(radius)]"><div class="set-[this.radius]-radius"/></div>
+      <div class="case-[Order::Grid]">
+        <div class="each-[(index, window)]-[this.windows.iter_mut().enumerate()]">
+          <div class="run-[window.place(8 + index as i32 % 2 * 396, 8 + index as i32 / 2 * 232)]"/>
+        </div>
+      </div>
+      <div class="case-[Order::Hidden]">
+        <div class="if-[let Some(index) = subject]"><div class="run-[this.remove(index)]"/></div>
+      </div>
+      What you centered deserves to be seen, so it comes to the front. The keyboard stays where it was.
+      <div class="case-[Order::Center]">
+        <div class="if-[let Some(index) = subject]">
+          <div class="state-window-[this.windows.remove(index)]"/>
+          <div class="run-[window.obey(&order)]"/>
+          <div class="run-[this.windows.push(window)]"/>
+        </div>
+      </div>
+      <div class="default">
+        <div class="if-[let Some(window) = subject.map(|index| &mut this.windows[index])]"><div class="run-[window.obey(&order)]"/></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="function-tick export changes-this prop-now-u32">
+    <div class="if-[now - this.clock < 16]"><div class="return"/></div>
+    <div class="set-[this.clock]-now"/>
+    <div class="const-page-[if this.windows.iter().any(|window| window.app.name() == "elements") { this.markup() } else { Vec::new() }]"/>
+    <div class="const-focus-[this.focus]"/>
+    <div class="state-soiled-[Vec::new()]"/>
+    <div class="each-window-[this.windows.iter_mut()]">
+      <div class="const-before-[window.area()]"/>
+      <div class="run-[window.swing(now)]"/>
+      <div class="if-[before != window.area()]">
+        <div class="run-[soiled.extend([before, window.area()])]"/>
+      </div>
+      <div class="if-[window.app.tick(now, window.app.name() == focus, &page)]"><div class="run-[soiled.push(window.content())]"/></div>
+    </div>
+    <div class="each-area-soiled"><div class="run-[this.soil(area)]"/></div>
+    <div class="if-[now / 1000 != this.second]">
+      <div class="set-[this.second]-[now / 1000]"/>
+      <div class="run-[this.soil(Rect::new(WIDTH - 220, HEIGHT - DOCK, 220, DOCK))]"/>
+    </div>
+  </div>
+
+  The desktop as HTML, for the inspector.
+  <div class="function-markup reads-this returns-[text[]]">
+    <div class="state-lines-[vec![
+      format!("<html class=\"{}\">", if this.dark { "dark" } else { "light" }),
+      format!("<body class=\"bg-{}\">", this.background.0),
+    ]]"/>
+    <div class="each-[(index, window)]-[this.windows.iter().enumerate()]">
+      <div class="run-[lines.push(format!(" <div id=\"{}\"", window.app.name()))]"/>
+      <div class="run-[lines.push(format!("  class=\"left-[{}px] top-[{}px]", window.x, window.y))]"/>
+      <div class="run-[lines.push(format!("  z-{}{}\"/>", (index + 1) * 10, if window.bounce { " animate-bounce" } else { "" }))]"/>
+    </div>
+    <div class="return-lines"/>
+  </div>
+
+  <div class="function-paint export changes-this">
+    <div class="each-area-[core::mem::take(&mut this.dirty)]">
+      <div class="set-[this.screen.clip]-area"/>
+      <div class="run-[this.paint_wall()]"/>
+      <div class="each-window-[&this.windows]">
+        <div class="if-[!window.area().overlap(area).empty()]">
+          <div class="run-[window.draw(&mut this.screen, this.dark, this.radius, window.app.name() == this.focus)]"/>
+        </div>
+      </div>
+      <div class="run-[this.paint_dock()]"/>
+      <div class="run-[this.paint_pointer()]"/>
+      <div class="run-[this.screen.present(area)]"/>
+    </div>
+  </div>
+
+  <div class="function-paint_wall changes-this">
+    <div class="const-color-[this.background.1]"/>
+    <div class="const-mortar-[theme::darken(color)]"/>
+    <div class="run-[this.screen.fill(0, 0, WIDTH, HEIGHT, color)]"/>
+    <div class="each-row-[0..HEIGHT / 32 + 1]">
+      <div class="run-[this.screen.fill(0, row * 32, WIDTH, 2, mortar)]"/>
+      <div class="each-column-[0..WIDTH / 64 + 1]">
+        <div class="run-[this.screen.fill(column * 64 + row % 2 * 32, row * 32, 2, 32, mortar)]"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="function-paint_dock changes-this">
+    <div class="const-top-[HEIGHT - DOCK]"/>
+    <div class="run-[this.screen.fill(0, top, WIDTH, DOCK, theme::SLATE_950)]"/>
+    <div class="run-[this.screen.text(12, top + 6, theme::SKY_500, "TailwindOS")]"/>
+    <div class="each-[(name, left, width)]-[Self::dock_items()]">
+      <div class="const-open-[this.windows.iter().any(|window| window.app.name() == name)]"/>
+      <div class="run-[this.screen.text(left + 8, top + 6, if open { theme::WHITE } else { theme::SLATE_500 }, name)]"/>
+      <div class="if-open"><div class="run-[this.screen.fill(left + 8, top + 24, width - 16, 2, theme::ORANGE_500)]"/></div>
+    </div>
+    <div class="const-status-[format!("{:>5} KB  up {:02}:{:02}", memory::used() / 1024, this.second / 60, this.second % 60)]"/>
+    <div class="run-[this.screen.text(WIDTH - 12 - status.length as i32 * 8, top + 6, theme::SLATE_300, &status)]"/>
+  </div>
+
+  The same hand as the gun. Reuse is important.
+  <div class="function-paint_pointer changes-this">
+    <div class="const-[(left, top)]-[(this.pointer.0 - 6, this.pointer.1)]"/>
+    <div class="each-[(y, row)]-[sprites::POINTER.iter().enumerate()]">
+      <div class="each-[(x, pixel)]-[row.bytes().enumerate()]">
+        <div class="const-color-[match pixel { b'K' => theme::SLATE_950, b'W' => theme::WHITE, _ => continue }]"/>
+        <div class="run-[this.screen.fill(left + x as i32, top + y as i32, 1, 1, color)]"/>
+      </div>
+    </div>
+  </div>
+</div>

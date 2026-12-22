@@ -1,0 +1,166 @@
+<!-- The first instructions the machine runs. Assembly has classes now. -->
+
+A Multiboot header, so any bootloader from 1995 onwards knows what this is.
+<div class="asm-["
+  .section .note.multiboot, \"a\", @note
+  .balign 4
+  .long 0x1BADB002, 0, -0x1BADB002
+", options(att_syntax)]"/>
+
+Flat segments, a stack, SSE for the raycaster, then Rust.
+<div class="asm-["
+  .section .bss
+  .balign 16
+  .skip 262144
+stack_top:
+  .balign 16
+float_state:
+  .skip 512
+
+  .section .rodata
+  .balign 8
+segments:
+  .quad 0
+  .quad 0x00cf9a000000ffff
+  .quad 0x00cf92000000ffff
+segments_pointer:
+  .word 23
+  .long segments
+
+  .section .text
+  .global _start
+_start:
+  cli
+  cld
+  movl $stack_top, %esp
+  lgdt segments_pointer
+  ljmp $8, $1f
+1:
+  movw $16, %ax
+  movw %ax, %ds
+  movw %ax, %es
+  movw %ax, %fs
+  movw %ax, %gs
+  movw %ax, %ss
+  movl %cr0, %eax
+  andl $~4, %eax
+  orl $2, %eax
+  movl %eax, %cr0
+  movl %cr4, %eax
+  orl $0x600, %eax
+  movl %eax, %cr4
+  fninit
+  call kernel_main
+  ud2
+", options(att_syntax)]"/>
+
+One 16-byte stub per interrupt. The return address of its call says which one it was.
+<div class="asm-["
+  .section .text
+  .balign 16
+  .global interrupt_stubs
+interrupt_stubs:
+  .rept 48
+  .balign 16
+  call interrupt_common
+  .endr
+
+interrupt_common:
+  pushal
+  cld
+  fxsave float_state
+  movl %esp, %ebp
+  andl $-16, %esp
+  subl $12, %esp
+  pushl %ebp
+  call interrupt
+  movl %ebp, %esp
+  fxrstor float_state
+  popal
+  addl $4, %esp
+  iretl
+", options(att_syntax)]"/>
+
+There is no libc to call, so here is the part of it that Rust misses.
+<div class="asm-["
+  .section .text
+  .global memcpy, memmove, memset, memcmp, bcmp
+memmove:
+  movl 4(%esp), %eax
+  subl 8(%esp), %eax
+  cmpl 12(%esp), %eax
+  jb 2f
+memcpy:
+  pushl %esi
+  pushl %edi
+  movl 12(%esp), %edi
+  movl 16(%esp), %esi
+  movl 20(%esp), %edx
+  movl %edx, %ecx
+  shrl $2, %ecx
+  rep movsl
+  movl %edx, %ecx
+  andl $3, %ecx
+  rep movsb
+  movl 12(%esp), %eax
+  popl %edi
+  popl %esi
+  ret
+2:
+  pushl %esi
+  pushl %edi
+  movl 20(%esp), %ecx
+  movl 12(%esp), %edi
+  movl 16(%esp), %esi
+  leal -1(%edi,%ecx), %edi
+  leal -1(%esi,%ecx), %esi
+  std
+  rep movsb
+  cld
+  movl 12(%esp), %eax
+  popl %edi
+  popl %esi
+  ret
+memset:
+  pushl %edi
+  movl 8(%esp), %edi
+  movzbl 12(%esp), %eax
+  imull $0x01010101, %eax, %eax
+  movl 16(%esp), %edx
+  movl %edx, %ecx
+  shrl $2, %ecx
+  rep stosl
+  movl %edx, %ecx
+  andl $3, %ecx
+  rep stosb
+  movl 8(%esp), %eax
+  popl %edi
+  ret
+bcmp:
+memcmp:
+  pushl %esi
+  pushl %edi
+  movl 12(%esp), %esi
+  movl 16(%esp), %edi
+  movl 20(%esp), %ecx
+  xorl %eax, %eax
+  cmpl %eax, %eax
+  repe cmpsb
+  je 3f
+  movzbl -1(%esi), %eax
+  movzbl -1(%edi), %ecx
+  subl %ecx, %eax
+3:
+  popl %edi
+  popl %esi
+  ret
+", options(att_syntax)]"/>
+
+Precompiled parts of Rust expect somebody to unwind the stack. Nobody here will.
+<div class="asm-["
+  .section .text
+  .global rust_eh_personality, _Unwind_Resume
+rust_eh_personality:
+_Unwind_Resume:
+  ud2
+", options(att_syntax)]"/>

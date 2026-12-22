@@ -1,0 +1,46 @@
+<!-- You. A cursor: pointer with legs. -->
+
+<div class="[not(feature="std")]:import-[crate::prelude::*]"/>
+<div class="import-[crate::game::{BACK, FIRE, FORWARD, LEFT, RIGHT, STRAFE_LEFT, STRAFE_RIGHT}]"/>
+<div class="import-[crate::world::World]"/>
+
+<div class="object-Player export">
+  <div class="has-x-f32 export"/>
+  <div class="has-y-f32 export"/>
+  <div class="has-angle-f32 export"/>
+  <div class="has-health-number export"/>
+  <div class="has-hurt-f32 export"/>
+  <div class="has-recoil-f32 export"/>
+  <div class="has-stride-f32 export"/>
+  <div class="has-scale_150-f32 export"/>
+</div>
+
+<div class="methods-Player">
+  <div class="const-SPEED-[3.2] type-f32"/>
+  <div class="const-TURN-[2.6] type-f32"/>
+  <div class="const-RELOAD-[0.24] export type-f32"/>
+
+  <div class="function-at export prop-x-f32 prop-y-f32 returns-Self">
+    <div class="return-[Self { x, y, angle: 0.4, health: 100, hurt: 0.0, recoil: 0.0, stride: 0.0, scale_150: 0.0 }]"/>
+  </div>
+
+  Moves the player and returns true when a shot leaves the finger.
+  <div class="function-act export changes-this prop-input-u32 reads-world-World prop-dt-f32 returns-boolean">
+    <div class="const-axis-[|plus: u32, minus: u32| f32::from(u8::from(input & plus != 0)) - f32::from(u8::from(input & minus != 0))]"/>
+    <div class="set-[this.angle]-[this.angle + axis(RIGHT, LEFT) * Self::TURN * dt]"/>
+    <div class="const-[(ahead, side)]-[(axis(FORWARD, BACK), axis(STRAFE_RIGHT, STRAFE_LEFT))]"/>
+    <div class="const-length-[ahead.hypot(side)]"/>
+    <div class="if-[length > 0.0]">
+      <div class="const-[(sin, cos)]-[this.angle.sin_cos()]"/>
+      <div class="const-reach-[Self::SPEED * dt / length]"/>
+      <div class="set-[(this.x, this.y)]-[world.slide(this.x, this.y, (cos * ahead - sin * side) * reach, (sin * ahead + cos * side) * reach, 0.22)]"/>
+      <div class="run-[this.stride += dt * 9.0]"/>
+    </div>
+    <div class="each-timer-[[&mut this.hurt, &mut this.recoil, &mut this.scale_150]]">
+      <div class="set-[*timer]-[(*timer - dt).max(0.0)]"/>
+    </div>
+    <div class="if-[input & FIRE == 0 || this.recoil > 0.0]"><div class="return-false"/></div>
+    <div class="set-[this.recoil]-[Self::RELOAD]"/>
+    <div class="return-true"/>
+  </div>
+</div>

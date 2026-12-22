@@ -1,0 +1,226 @@
+<!-- Text, bars, the map and the finger. -->
+
+<div class="import-[crate::prelude::*]"/>
+<div class="import-[super::palette::*]"/>
+<div class="import-[super::{Canvas, HEIGHT, Hit, WIDTH, sprites}]"/>
+<div class="import-[crate::game::{Game, Status}]"/>
+<div class="import-[crate::game::endless::Endless]"/>
+<div class="import-[crate::world::player::Player]"/>
+
+A 3 by 5 font. Each octal digit is one row of three pixels.
+<div class="function-letter prop-character-u8 returns-u16">
+  <div class="switch-[character.to_ascii_uppercase()]">
+    <div class="case-[b'A']"><div class="return-0o25755"/></div>
+    <div class="case-[b'B']"><div class="return-0o65656"/></div>
+    <div class="case-[b'C']"><div class="return-0o34443"/></div>
+    <div class="case-[b'D']"><div class="return-0o65556"/></div>
+    <div class="case-[b'E']"><div class="return-0o74647"/></div>
+    <div class="case-[b'F']"><div class="return-0o74644"/></div>
+    <div class="case-[b'G']"><div class="return-0o34553"/></div>
+    <div class="case-[b'H']"><div class="return-0o55755"/></div>
+    <div class="case-[b'I']"><div class="return-0o72227"/></div>
+    <div class="case-[b'J']"><div class="return-0o11152"/></div>
+    <div class="case-[b'K']"><div class="return-0o55655"/></div>
+    <div class="case-[b'L']"><div class="return-0o44447"/></div>
+    <div class="case-[b'M']"><div class="return-0o57755"/></div>
+    <div class="case-[b'N']"><div class="return-0o65555"/></div>
+    <div class="case-[b'O']"><div class="return-0o25552"/></div>
+    <div class="case-[b'P']"><div class="return-0o65644"/></div>
+    <div class="case-[b'Q']"><div class="return-0o25531"/></div>
+    <div class="case-[b'R']"><div class="return-0o65655"/></div>
+    <div class="case-[b'S']"><div class="return-0o34216"/></div>
+    <div class="case-[b'T']"><div class="return-0o72222"/></div>
+    <div class="case-[b'U']"><div class="return-0o55557"/></div>
+    <div class="case-[b'V']"><div class="return-0o55552"/></div>
+    <div class="case-[b'W']"><div class="return-0o55775"/></div>
+    <div class="case-[b'X']"><div class="return-0o55255"/></div>
+    <div class="case-[b'Y']"><div class="return-0o55222"/></div>
+    <div class="case-[b'Z']"><div class="return-0o71247"/></div>
+    <div class="case-[b'0']"><div class="return-0o75557"/></div>
+    <div class="case-[b'1']"><div class="return-0o26227"/></div>
+    <div class="case-[b'2']"><div class="return-0o71747"/></div>
+    <div class="case-[b'3']"><div class="return-0o71717"/></div>
+    <div class="case-[b'4']"><div class="return-0o55711"/></div>
+    <div class="case-[b'5']"><div class="return-0o74717"/></div>
+    <div class="case-[b'6']"><div class="return-0o74757"/></div>
+    <div class="case-[b'7']"><div class="return-0o71122"/></div>
+    <div class="case-[b'8']"><div class="return-0o75757"/></div>
+    <div class="case-[b'9']"><div class="return-0o75717"/></div>
+    <div class="case-[b'-']"><div class="return-0o00700"/></div>
+    <div class="case-[b':']"><div class="return-0o02020"/></div>
+    <div class="case-[b'.']"><div class="return-0o00002"/></div>
+    <div class="case-[b'!']"><div class="return-0o22202"/></div>
+    <div class="case-[b'<']"><div class="return-0o12421"/></div>
+    <div class="case-[b'>']"><div class="return-0o42124"/></div>
+    <div class="case-[b'/']"><div class="return-0o11244"/></div>
+    <div class="case-[b'[']"><div class="return-0o64446"/></div>
+    <div class="case-[b']']"><div class="return-0o31113"/></div>
+    <div class="case-[b'%']"><div class="return-0o51245"/></div>
+    <div class="case-[b'+']"><div class="return-0o02720"/></div>
+    <div class="default"><div class="return-0"/></div>
+  </div>
+</div>
+
+<div class="function-text changes-canvas-Canvas prop-x-number prop-y-number prop-scale-number prop-color-u32 prop-message-text">
+  <div class="each-[(index, character)]-[message.bytes().enumerate()]">
+    <div class="const-bits-[letter(character)]"/>
+    <div class="each-pixel-[(0..15).filter(|pixel| bits >> (14 - pixel) & 1 == 1)]">
+      <div class="const-left-[x + (index as i32 * 4 + pixel % 3) * scale]"/>
+      <div class="run-[canvas.rect(left, y + pixel / 3 * scale, scale, scale, shade(color, 1.0))]"/>
+    </div>
+  </div>
+</div>
+
+<div class="function-centered changes-canvas-Canvas prop-y-number prop-scale-number prop-color-u32 prop-message-text">
+  <div class="const-x-[(WIDTH as i32 - message.length as i32 * 4 * scale + scale) / 2]"/>
+  <div class="run-[text(canvas, x + scale, y + scale, scale, SLATE_950, message)]"/>
+  <div class="run-[text(canvas, x, y, scale, color, message)]"/>
+</div>
+
+<div class="function-pointer reads-game-Game changes-canvas-Canvas">
+  <div class="const-player-[&game.player]"/>
+  <div class="const-kick-[player.recoil / Player::RELOAD]"/>
+  <div class="const-size-[if player.scale_150 > 0.0 { 6 } else { 4 }]"/>
+  <div class="const-sway-[(player.stride.sin() * 5.0, (player.stride * 2.0).cos().abs() * 4.0)]"/>
+  <div class="const-left-[WIDTH as i32 / 2 - 6 * size + sway.0 as i32]"/>
+  <div class="const-top-[HEIGHT as i32 - 16 - 14 * size + (sway.1 + kick * 14.0) as i32]"/>
+  <div class="each-y-[0..sprites::POINTER.length as i32 * size]">
+    <div class="each-x-[0..16 * size]">
+      <div class="const-u-[(x as f32 + 0.5) / (16 * size) as f32]"/>
+      <div class="const-v-[(y as f32 + 0.5) / (sprites::POINTER.length as i32 * size) as f32]"/>
+      <div class="if-[let Some(color) = sprites::sample(&sprites::POINTER, u, v)]">
+        <div class="run-[canvas.put(left + x, top + y, shade(color, 1.0))]"/>
+      </div>
+    </div>
+  </div>
+  <div class="if-[kick > 0.5]">
+    <div class="run-[text(canvas, left + 3 * size, top - 14, 2, AMBER_400, "</>")]"/>
+  </div>
+</div>
+
+A big map would cover the screen, so it scrolls with you.
+<div class="function-minimap reads-game-Game changes-canvas-Canvas">
+  <div class="const-[(width, height)]-[game.world.size()]"/>
+  <div class="const-player-[&game.player]"/>
+  <div class="const-[(size, columns, rows, from_x, from_y)]-[if width > 24 { (2, 28, 24, player.x as i32 - 14, player.y as i32 - 12) } else { (3, width, height, 0, 0) }]"/>
+  <div class="const-[(left, top)]-[(WIDTH as i32 - columns * size - 6, 6)]"/>
+  <div class="each-y-[0..rows]">
+    <div class="each-x-[0..columns]">
+      <div class="const-color-[match game.world.at(from_x + x, from_y + y) { b'.' => SLATE_950, b'X' => if game.unclosed() == 0 { EMERALD_400 } else { RED_800 }, _ => SLATE_500 }]"/>
+      <div class="run-[canvas.rect(left + x * size, top + y * size, size, size, shade(color, 1.0))]"/>
+    </div>
+  </div>
+  <div class="const-dot-[|canvas: &mut Canvas, x: f32, y: f32, color: u32| {
+    let (x, y) = (x - from_x as f32, y - from_y as f32);
+    if (0.5..columns as f32 - 0.5).contains(&x) && (0.5..rows as f32 - 0.5).contains(&y) {
+      canvas.rect(left + (x * size as f32) as i32 - 1, top + (y * size as f32) as i32 - 1, 2, 2, shade(color, 1.0));
+    }
+  }]"/>
+  <div class="each-enemy-[game.enemies.iter().filter(|enemy| enemy.open() && enemy.awake)]">
+    <div class="run-[dot(canvas, enemy.x, enemy.y, ORANGE_500)]"/>
+  </div>
+  <div class="each-pickup-[&game.pickups]"><div class="run-[dot(canvas, pickup.x, pickup.y, PINK_500)]"/></div>
+  <div class="run-[dot(canvas, player.x, player.y, CYAN_300)]"/>
+  <div class="const-[(sin, cos)]-[player.angle.sin_cos()]"/>
+  <div class="run-[dot(canvas, player.x + cos * 1.5, player.y + sin * 1.5, WHITE)]"/>
+</div>
+
+The tooltip from the browser's element picker, for whatever is under the crosshair.
+<div class="function-inspector reads-game-Game prop-target-[usize?] reads-ahead-Hit changes-canvas-Canvas">
+  <div class="const-label-[match (target, ahead.cell) {
+    (Some(index), _) => {
+      let enemy = &game.enemies[index];
+      format!("{} {}/{}", enemy.kind.selector(), enemy.health, enemy.kind.health())
+    }
+    (None, b'X') if game.unclosed() == 0 => String::from("main.exit.open"),
+    (None, b'X') => String::from("main.exit.locked"),
+    (None, b'B') => String::from("div.rounded.bg-indigo-800"),
+    (None, b'R') => String::from("div.rounded.bg-rose-800"),
+    (None, _) => String::from("div.wall"),
+  }]"/>
+  <div class="const-color-[if target.is_some() { ORANGE_300 } else { VIOLET_400 }]"/>
+  <div class="run-[canvas.rect(6, 6, label.length as i32 * 4 + 7, 13, shade(SLATE_950, 1.0))]"/>
+  <div class="run-[text(canvas, 10, 10, 1, color, &label)]"/>
+</div>
+
+<div class="function-status_bar reads-game-Game changes-canvas-Canvas">
+  <div class="const-top-[HEIGHT as i32 - 20]"/>
+  <div class="const-health-[game.player.health]"/>
+  <div class="run-[canvas.rect(0, top, WIDTH as i32, 20, shade(SLATE_950, 1.0))]"/>
+  <div class="run-[canvas.rect(0, top, WIDTH as i32, 1, shade(SLATE_700, 1.0))]"/>
+  <div class="run-[canvas.rect(8, top + 5, 100, 10, shade(SLATE_800, 1.0))]"/>
+  <div class="run-[canvas.rect(8, top + 5, health, 10, shade(if health > 30 { EMERALD_700 } else { RED_600 }, 1.0))]"/>
+  <div class="run-[text(canvas, 12, top + 8, 1, WHITE, &format!("w-[{health}%]"))]"/>
+  <div class="if-[let Some(endless) = &game.endless]">
+    <div class="run-[text(canvas, 124, top + 5, 2, ORANGE_300, &format!("{:06}", endless.score))]"/>
+    <div class="if-[game.player.scale_150 > 0.0]">
+      <div class="run-[text(canvas, 236, top + 8, 1, AMBER_400, &format!("scale-150 {}", game.player.scale_150.ceil()))]"/>
+    </div>
+    <div class="else"><div class="run-[text(canvas, 236, top + 8, 1, SLATE_300, &format!("wave {}  best {}", endless.wave, endless.best.max(endless.score)))]"/></div>
+    <div class="return"/>
+  </div>
+  <div class="const-left-[game.unclosed()]"/>
+  <div class="if-[left > 0]"><div class="run-[text(canvas, 124, top + 5, 2, ORANGE_500, &format!("{left} unclosed"))]"/></div>
+  <div class="else"><div class="run-[text(canvas, 124, top + 5, 2, EMERALD_400, "go to exit")]"/></div>
+  <div class="if-[game.player.scale_150 > 0.0]">
+    <div class="run-[text(canvas, 226, top + 8, 1, AMBER_400, &format!("hover:scale-150 {}", game.player.scale_150.ceil()))]"/>
+  </div>
+  <div class="else">
+    <div class="run-[text(canvas, 226, top + 8, 1, SLATE_300, game.map().name)]"/>
+  </div>
+</div>
+
+<div class="function-points reads-endless-Endless changes-canvas-Canvas">
+  <div class="if-[endless.streak_left > 1.5]">
+    <div class="run-[centered(canvas, 72, 2, AMBER_400, &format!("+{}", endless.gained))]"/>
+  </div>
+  <div class="if-[endless.multiplier() > 1]">
+    <div class="run-[text(canvas, 8, HEIGHT as i32 - 34, 2, PINK_500, &format!("x{} streak", endless.multiplier()))]"/>
+  </div>
+  <div class="if-[endless.wave > 1 && endless.wave_age < 2.0]">
+    <div class="run-[centered(canvas, 40, 4, WHITE, &format!("wave {}", endless.wave))]"/>
+  </div>
+</div>
+
+<div class="function-draw export reads-game-Game prop-target-[usize?] reads-ahead-Hit changes-canvas-Canvas">
+  <div class="switch-[game.status]">
+    <div class="case-[Status::Title]">
+      <div class="run-[canvas.tint(SLATE_950, 0.45)]"/>
+      <div class="run-[centered(canvas, 48, 8, WHITE, "divgeon")]"/>
+      <div class="run-[centered(canvas, 104, 2, ORANGE_500, "every wall is a <div>")]"/>
+      <div class="if-[game.time % 1.0 < 0.65]">
+        <div class="run-[centered(canvas, 146, 2, CYAN_300, "press fire to mount")]"/>
+      </div>
+    </div>
+    <div class="case-[Status::Playing]">
+      <div class="run-[pointer(game, canvas)]"/>
+      <div class="run-[canvas.rect(159, 86, 2, 9, shade(WHITE, 1.0))]"/>
+      <div class="run-[canvas.rect(156, 89, 8, 2, shade(WHITE, 1.0))]"/>
+      <div class="run-[inspector(game, target, ahead, canvas)]"/>
+      <div class="run-[minimap(game, canvas)]"/>
+      <div class="run-[status_bar(game, canvas)]"/>
+      <div class="if-[let Some(endless) = &game.endless]"><div class="run-[points(endless, canvas)]"/></div>
+      <div class="if-[game.level_time < 3.0]">
+        <div class="run-[centered(canvas, 44, 3, WHITE, game.map().name)]"/>
+        <div class="run-[centered(canvas, 66, 1, ORANGE_300, game.map().hint)]"/>
+      </div>
+    </div>
+    <div class="case-[Status::Dead]">
+      <div class="run-[canvas.tint(RED_800, 0.6)]"/>
+      <div class="run-[centered(canvas, 44, 5, WHITE, "display: none")]"/>
+      <div class="if-[let Some(endless) = &game.endless]">
+        <div class="run-[centered(canvas, 86, 4, ORANGE_300, &format!("{}", endless.score))]"/>
+        <div class="const-record-[endless.score > 0 && endless.score >= endless.best]"/>
+        <div class="run-[centered(canvas, 116, 2, if record { EMERALD_400 } else { SLATE_300 }, &if record { String::from("new best score") } else { format!("best {}", endless.best) })]"/>
+        <div class="run-[centered(canvas, 136, 1, SLATE_300, &format!("wave {}. {} elements closed", endless.wave, endless.closed))]"/>
+      </div>
+      <div class="if-[game.level_time > 0.8]"><div class="run-[centered(canvas, 154, 2, WHITE, "press fire to re-render")]"/></div>
+    </div>
+    <div class="case-[Status::Won]">
+      <div class="run-[canvas.tint(EMERALD_900, 0.7)]"/>
+      <div class="run-[centered(canvas, 48, 8, WHITE, "</html>")]"/>
+      <div class="run-[centered(canvas, 104, 2, EMERALD_400, "every div is closed")]"/>
+      <div class="run-[centered(canvas, 126, 1, SLATE_300, "you may go outside. press fire to reopen them all")]"/>
+    </div>
+  </div>
+</div>

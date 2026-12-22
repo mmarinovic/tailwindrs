@@ -1,0 +1,29 @@
+<!--
+  Variants are conditional compilation. The same program prints
+  different lines in debug and release builds, and on each platform.
+-->
+
+<div class="app">
+  <div class="dark:text-[dark mode: a debug build, with assertions on]"></div>
+  <div class="light:text-[light mode: a release build, optimised]"></div>
+
+  <div class="sm:text-[sm: a 16-bit target]"></div>
+  <div class="md:text-[md: a 32-bit target]"></div>
+  <div class="lg:text-[lg: a 64-bit target]"></div>
+
+  <div class="linux:text-[running on Linux]"></div>
+  <div class="macos:text-[running on macOS]"></div>
+  <div class="windows:text-[running on Windows]"></div>
+
+  <div class="lg:debug:group">
+    Variants stack: this whole block exists only in 64-bit debug builds.
+    <div class="const-bytes-[std::mem::size_of::<usize>()]"></div>
+    <div class="text-[usize is {bytes} bytes wide]"></div>
+  </div>
+
+  The ! modifier is !important. In Rust, the closest thing is unsafe.
+  <div class="const-value-42"></div>
+  <div class="const-pointer-[&value as *const i32]"></div>
+  <div class="!const-read-[*pointer]"></div>
+  <div class="text-[read {read} through a raw pointer]"></div>
+</div>

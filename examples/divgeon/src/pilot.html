@@ -1,0 +1,60 @@
+<!-- A bot that plays the game. It runs the title screen, the terminal demo and the winnability test. -->
+
+<div class="import-[crate::prelude::*]"/>
+<div class="import-[crate::game::{BACK, FIRE, FORWARD, Game, LEFT, RIGHT, STRAFE_LEFT, STRAFE_RIGHT}]"/>
+<div class="import-[crate::world::{World, distance}]"/>
+<div class="import-[alloc::collections::VecDeque]"/>
+<div class="import-[core::f32::consts::{PI, TAU}]"/>
+
+<div class="const-NEIGHBOURS-[[(1, 0), (-1, 0), (0, 1), (0, -1)]] type-[[(number, number); 4]]"/>
+
+Breadth-first search from the goal, so the first hop out of the start is the way to go.
+<div class="function-next_hop export reads-world-World prop-from-[(number, number)] prop-to-[(number, number)] returns-[(number, number)?]">
+  <div class="const-[(width, height)]-[world.size()]"/>
+  <div class="state-seen-[vec![false; (width * height) as usize]]"/>
+  <div class="state-queue-[VecDeque::from([to])]"/>
+  <div class="set-[seen[(to.1 * width + to.0) as usize]]-true"/>
+  <div class="while-[let Some((x, y)) = queue.pop_front()]">
+    <div class="each-[(dx, dy)]-NEIGHBOURS">
+      <div class="const-next-[(x + dx, y + dy)]"/>
+      <div class="if-[next == from]"><div class="return-[Some((x, y))]"/></div>
+      <div class="if-[world.at(next.0, next.1) == b'.' && !seen[(next.1 * width + next.0) as usize]]">
+        <div class="set-[seen[(next.1 * width + next.0) as usize]]-true"/>
+        <div class="run-[queue.push_back(next)]"/>
+      </div>
+    </div>
+  </div>
+  <div class="return-None"/>
+</div>
+
+<div class="function-steer export reads-game-Game returns-u32">
+  <div class="const-player-[&game.player]"/>
+  <div class="const-here-[(player.x as i32, player.y as i32)]"/>
+  <div class="const-target-[game
+    .enemies
+    .iter()
+    .filter(|enemy| enemy.open())
+    .map(|enemy| (enemy.x, enemy.y))
+    .min_by(|a, b| distance(a.0, a.1, player.x, player.y).total_cmp(&distance(b.0, b.1, player.x, player.y)))]"/>
+
+  <div class="const-fighting-[target.is_some_and(|(x, y)| game.world.sees(player.x, player.y, x, y))]"/>
+  <div class="const-goal-[target.unwrap_or(game.world.exit)]"/>
+  <div class="const-aim-[if fighting { goal } else {
+    let cell = (goal.0 as i32, goal.1 as i32);
+    let hop = next_hop(&game.world, here, cell).unwrap_or(cell);
+    (hop.0 as f32 + 0.5, hop.1 as f32 + 0.5)
+  }]"/>
+
+  <div class="const-heading-[(aim.1 - player.y).atan2(aim.0 - player.x)]"/>
+  <div class="const-error-[(heading - player.angle + PI).rem_euclid(TAU) - PI]"/>
+  <div class="state-input-[if error > 0.04 { RIGHT } else if error < -0.04 { LEFT } else { 0 }]"/>
+  <div class="if-fighting">
+    <div class="const-range-[distance(player.x, player.y, goal.0, goal.1)]"/>
+    <div class="if-[error.abs() < 0.12]"><div class="run-[input |= FIRE]"/></div>
+    <div class="if-[range < 3.0]"><div class="run-[input |= BACK]"/></div>
+    <div class="else-if-[range > 6.0]"><div class="run-[input |= FORWARD]"/></div>
+    <div class="run-[input |= if game.time % 2.0 < 1.0 { STRAFE_LEFT } else { STRAFE_RIGHT }]"/>
+  </div>
+  <div class="else-if-[error.abs() < 0.35]"><div class="run-[input |= FORWARD]"/></div>
+  <div class="return-input"/>
+</div>

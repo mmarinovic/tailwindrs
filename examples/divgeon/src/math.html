@@ -1,0 +1,32 @@
+<!-- Bare metal has no sine. This puts it back. -->
+
+<div class="interface-[Float: Sized] export">
+  <div class="function-sin prop-this returns-Self"/>
+  <div class="function-cos prop-this returns-Self"/>
+  <div class="function-sin_cos prop-this returns-[(Self, Self)]"/>
+  <div class="function-atan2 prop-this prop-other-Self returns-Self"/>
+  <div class="function-hypot prop-this prop-other-Self returns-Self"/>
+  <div class="function-floor prop-this returns-Self"/>
+  <div class="function-ceil prop-this returns-Self"/>
+  <div class="function-fract prop-this returns-Self"/>
+  <div class="function-rem_euclid prop-this prop-other-Self returns-Self"/>
+</div>
+
+<div class="methods-[Float for f32]">
+  <div class="function-sin prop-this returns-Self"><div class="return-[libm::sinf(this)]"/></div>
+  <div class="function-cos prop-this returns-Self"><div class="return-[libm::cosf(this)]"/></div>
+  <div class="function-sin_cos prop-this returns-[(Self, Self)]"><div class="return-[libm::sincosf(this)]"/></div>
+  <div class="function-atan2 prop-this prop-other-Self returns-Self"><div class="return-[libm::atan2f(this, other)]"/></div>
+  <div class="function-hypot prop-this prop-other-Self returns-Self"><div class="return-[libm::sqrtf(this * this + other * other)]"/></div>
+  Called for every pixel of the floor, so it goes through an integer.
+  <div class="function-floor prop-this returns-Self">
+    <div class="const-whole-[this as i32 as Self]"/>
+    <div class="return-[if whole > this { whole - 1.0 } else { whole }]"/>
+  </div>
+  <div class="function-ceil prop-this returns-Self"><div class="return-[-Float::floor(-this)]"/></div>
+  <div class="function-fract prop-this returns-Self"><div class="return-[this - this as i32 as Self]"/></div>
+  <div class="function-rem_euclid prop-this prop-other-Self returns-Self">
+    <div class="const-rest-[this % other]"/>
+    <div class="return-[if rest < 0.0 { rest + other } else { rest }]"/>
+  </div>
+</div>

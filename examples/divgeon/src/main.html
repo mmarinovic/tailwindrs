@@ -1,0 +1,49 @@
+<!-- The terminal version. The bot plays, you watch, two pixels per character. -->
+
+<div class="import-[divgeon::game::{Game, Status}]"/>
+<div class="import-[divgeon::pilot]"/>
+<div class="import-[divgeon::render::{self, Canvas, HEIGHT, WIDTH}]"/>
+<div class="import-[std::fmt::Write]"/>
+<div class="import-[std::time::Duration]"/>
+
+<div class="const-STEP-4 type-usize"/>
+
+<div class="function-print_frame reads-canvas-Canvas">
+  <div class="state-out-[String::from("\x1b[H")]"/>
+  <div class="each-y-[(0..HEIGHT).step_by(STEP * 2)]">
+    <div class="each-x-[(0..WIDTH).step_by(STEP)]">
+      <div class="const-[[r, g, b, _]]-[canvas.pixels[y * WIDTH + x].to_le_bytes()]"/>
+      <div class="const-[[r2, g2, b2, _]]-[canvas.pixels[(y + STEP) * WIDTH + x].to_le_bytes()]"/>
+      <div class="const-_-[write!(out, "\x1b[38;2;{r};{g};{b}m\x1b[48;2;{r2};{g2};{b2}m▀")]"/>
+    </div>
+    <div class="run-[out.push_str("\x1b[0m\n")]"/>
+  </div>
+  <div class="inline-{out}"/>
+</div>
+
+<div class="app">
+  <div class="const-quiet-[std::env::args().any(|argument| argument == "--quiet")]"/>
+  <div class="state-game-[Game::new()]"/>
+  <div class="state-canvas-[Canvas::new()]"/>
+  <div class="state-ticks-0 type-u32"/>
+  <div class="run-[game.start()]"/>
+  <div class="if-[!quiet]"><div class="inline-["\x1b[2J"]"/></div>
+  <div class="while-[game.status == Status::Playing && ticks < 60 * 60 * 5]">
+    <div class="const-input-[pilot::steer(&game)]"/>
+    <div class="run-[game.update(input, 0.0, 1.0 / 60.0)]"/>
+    <div class="run-[ticks += 1]"/>
+    <div class="if-[!quiet && ticks % 2 == 0]">
+      <div class="run-[render::draw(&game, &mut canvas)]"/>
+      <div class="run-[print_frame(&canvas)]"/>
+      <div class="run-[std::thread::sleep(Duration::from_millis(33))]"/>
+    </div>
+  </div>
+  <div class="switch-[game.status]">
+    <div class="case-[Status::Won]">
+      <div class="text-[Every div is closed. It took a bot {ticks / 60} seconds.]"/>
+    </div>
+    <div class="default">
+      <div class="text-[The bot was set to display: none on level {game.level + 1}.]"/>
+    </div>
+  </div>
+</div>

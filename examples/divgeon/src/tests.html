@@ -1,0 +1,146 @@
+<!-- Yes, the tests are divs too. -->
+
+<div class="import-[crate::game::{FIRE, FORWARD, Game, Status}]"/>
+<div class="import-[crate::pilot]"/>
+<div class="import-[crate::render::{self, Canvas, sprites}]"/>
+<div class="import-[crate::world::World]"/>
+<div class="import-[crate::world::enemies::{Enemy, Kind}]"/>
+<div class="import-[crate::world::levels::{ARENA, LEVELS}]"/>
+
+<div class="const-DT-[1.0 / 60.0] type-f32"/>
+
+<div class="function-playing prop-level-usize returns-Game">
+  <div class="state-game-[Game::new()]"/>
+  <div class="run-[game.start()]"/>
+  <div class="run-[game.load(level)]"/>
+  <div class="return-game"/>
+</div>
+
+<div class="test-maps_are_rectangles_with_walls_all_round">
+  <div class="each-level-[LEVELS.iter().chain([&ARENA])]">
+    <div class="const-width-[level.rows[0].length]"/>
+    <div class="each-[(y, row)]-[level.rows.iter().enumerate()]">
+      <div class="run-[assert_eq!(row.length, width, "{} row {y}", level.name)]"/>
+      <div class="run-[assert!(row.starts_with('#') && row.ends_with('#'))]"/>
+    </div>
+    <div class="run-[assert!([level.rows.first(), level.rows.last()].iter().flatten().all(|row| row.bytes().all(|cell| cell == b'#')))]"/>
+  </div>
+</div>
+
+<div class="test-everything_can_be_reached">
+  <div class="each-level-[LEVELS.iter().chain([&ARENA])]">
+    <div class="const-spawn-[World::spawn(level)]"/>
+    <div class="const-start-[(spawn.player.x as i32, spawn.player.y as i32)]"/>
+    <div class="const-enemies-[spawn.enemies.iter().map(|enemy| (enemy.x, enemy.y))]"/>
+    <div class="const-pickups-[spawn.pickups.iter().map(|pickup| (pickup.x, pickup.y))]"/>
+    <div class="const-exit-[(spawn.world.exit != (0.0, 0.0)).then_some(spawn.world.exit)]"/>
+    <div class="each-[(x, y)]-[enemies.chain(pickups).chain(exit)]">
+      <div class="run-[assert!(pilot::next_hop(&spawn.world, start, (x as i32, y as i32)).is_some(), "{} ({x}, {y})", level.name)]"/>
+    </div>
+  </div>
+</div>
+
+<div class="test-sprites_are_square">
+  <div class="each-art-[[sprites::UNCLOSED, sprites::IMPORTANT, sprites::Z_INDEX, sprites::BUTTON, sprites::COOKIES, sprites::IMG, sprites::CLOSING_TAG, sprites::BOLT, sprites::HEART, sprites::SCALE]]">
+    <div class="run-[assert!(art.iter().all(|row| row.length == 16))]"/>
+  </div>
+</div>
+
+<div class="test-walls_stop_you">
+  <div class="state-game-[playing(0)]"/>
+  <div class="run-[game.enemies.clear()]"/>
+  <div class="set-[game.player.angle]-[std::f32::consts::PI]"/>
+  <div class="repeat-300"><div class="run-[game.update(FORWARD, 0.0, DT)]"/></div>
+  <div class="run-[assert!(!game.world.solid(game.player.x, game.player.y))]"/>
+  <div class="run-[assert!(game.player.x < 1.3)]"/>
+</div>
+
+<div class="test-two_closing_tags_close_a_div">
+  <div class="state-game-[playing(0)]"/>
+  <div class="set-[game.player.angle]-[std::f32::consts::FRAC_PI_2]"/>
+  <div class="set-[game.enemies]-[vec![Enemy::new(Kind::Unclosed, 1.5, 4.0)]]"/>
+  <div class="repeat-60"><div class="run-[game.update(FIRE, 0.0, DT)]"/></div>
+  <div class="run-[assert_eq!(game.unclosed(), 0)]"/>
+</div>
+
+<div class="test-the_exit_is_locked_until_every_div_is_closed">
+  <div class="state-game-[playing(0)]"/>
+  <div class="set-[(game.player.x, game.player.y)]-[(game.world.exit.0 - 0.8, game.world.exit.1)]"/>
+  <div class="run-[game.update(0, 0.0, DT)]"/>
+  <div class="run-[assert_eq!(game.level, 0)]"/>
+  <div class="run-[game.enemies.clear()]"/>
+  <div class="run-[game.update(0, 0.0, DT)]"/>
+  <div class="run-[assert_eq!(game.level, 1)]"/>
+</div>
+
+<div class="test-z_9999_shows_through_walls">
+  <div class="const-pixels-[|kind: Option<Kind>| {
+    let mut game = playing(0);
+    game.player.angle = 0.0;
+    game.player.y = 1.5;
+    game.enemies = kind.map(|kind| Enemy::new(kind, 7.5, 1.5)).into_iter().collect();
+    let mut canvas = Canvas::new();
+    render::draw(&game, &mut canvas);
+    canvas.pixels[render::WIDTH * 88 + 163]
+  }]"/>
+  <div class="const-wall-[pixels(None)]"/>
+  <div class="run-[assert_eq!(pixels(Some(Kind::Unclosed)), wall)]"/>
+  <div class="run-[assert_ne!(pixels(Some(Kind::ZIndex)), wall)]"/>
+</div>
+
+<div class="test-a_bot_can_finish_the_game">
+  <div class="state-game-[Game::new()]"/>
+  <div class="run-[game.start()]"/>
+  <div class="state-lives-20"/>
+  <div class="repeat-[60 * 60 * 10]">
+    <div class="const-input-[pilot::steer(&game)]"/>
+    <div class="run-[game.update(input, 0.0, DT)]"/>
+    <div class="switch-[game.status]">
+      <div class="case-[Status::Won]"><div class="return"/></div>
+      <div class="case-[Status::Dead]">
+        <div class="run-[lives -= 1]"/>
+        <div class="run-[assert!(lives > 0, "stuck on level {}", game.level + 1)]"/>
+        <div class="run-[game.update(0, 0.0, DT)]"/>
+        <div class="run-[game.update(FIRE, 0.0, DT)]"/>
+      </div>
+      <div class="default"/>
+    </div>
+  </div>
+  <div class="run-[panic!("ten minutes on level {}", game.level + 1)]"/>
+</div>
+
+<div class="test-endless_mode_gets_harder_and_ends">
+  <div class="state-game-[Game::endless(7)]"/>
+  <div class="run-[game.start()]"/>
+  <div class="state-seconds-0"/>
+  <div class="state-crowds-[Vec::new()]"/>
+  <div class="while-[game.status == Status::Playing && seconds < 60 * 20]">
+    <div class="repeat-60">
+      <div class="if-[seconds < 90]"><div class="set-[game.player.health]-100"/></div>
+      <div class="run-[game.update(0, 0.0, DT)]"/>
+    </div>
+    <div class="run-[seconds += 1]"/>
+    <div class="run-[crowds.push(game.unclosed())]"/>
+  </div>
+  <div class="run-[assert_eq!(game.status, Status::Dead)]"/>
+  <div class="run-[assert!(crowds[80] > crowds[20], "{crowds:?}")]"/>
+</div>
+
+<div class="test-a_bot_scores_points_and_a_restart_keeps_the_best">
+  <div class="state-game-[Game::endless(3)]"/>
+  <div class="run-[game.start()]"/>
+  <div class="state-ticks-0"/>
+  <div class="while-[game.status == Status::Playing && ticks < 60 * 60 * 10]">
+    <div class="const-input-[pilot::steer(&game)]"/>
+    <div class="run-[game.update(input, 0.0, DT)]"/>
+    <div class="run-[ticks += 1]"/>
+  </div>
+  <div class="const-endless-[game.endless.as_mut().unwrap()]"/>
+  <div class="warn-[bot: {endless.score} points, wave {endless.wave}, {ticks / 60} s]"/>
+  <div class="run-[assert!(endless.score >= 100)]"/>
+  <div class="set-[endless.best]-[endless.score]"/>
+  <div class="const-best-[endless.best]"/>
+  <div class="run-[game.start()]"/>
+  <div class="const-endless-[game.endless.as_ref().unwrap()]"/>
+  <div class="run-[assert_eq!((endless.score, endless.best, endless.wave), (0, best, 1))]"/>
+</div>

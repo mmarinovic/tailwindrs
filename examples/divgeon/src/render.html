@@ -1,0 +1,214 @@
+<!-- The raycaster. One ray per column, one wall per ray, one <div> per statement. -->
+
+<div class="module-hud"/>
+<div class="module-palette export"/>
+<div class="module-sprites export"/>
+<div class="module-textures"/>
+
+<div class="import-[crate::prelude::*]"/>
+<div class="import-[crate::game::{Game, Treat}]"/>
+<div class="import-[crate::world::enemies::Enemy]"/>
+<div class="import-[palette::{BLACK, ORANGE_500, RED_600, SLATE_950, mix, shade}]"/>
+
+<div class="const-WIDTH-320 export type-usize"/>
+<div class="const-HEIGHT-200 export type-usize"/>
+<div class="const-HORIZON-[90.0] type-f32"/>
+<div class="const-WALL-[240.0] type-f32"/>
+<div class="const-PLANE-[0.66] type-f32"/>
+
+<div class="object-Canvas export">
+  <div class="has-pixels-[u32[]] export"/>
+</div>
+
+<div class="methods-[Default for Canvas]">
+  <div class="function-default returns-Self">
+    <div class="return-[Self::new()]"/>
+  </div>
+</div>
+
+<div class="methods-Canvas">
+  <div class="function-new export returns-Self">
+    <div class="return-[Self { pixels: vec![shade(BLACK, 1.0); WIDTH * HEIGHT] }]"/>
+  </div>
+
+  <div class="function-put export changes-this prop-x-number prop-y-number prop-color-u32">
+    <div class="if-[(0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y)]">
+      <div class="set-[this.pixels[y as usize * WIDTH + x as usize]]-color"/>
+    </div>
+  </div>
+
+  <div class="function-rect export changes-this prop-x-number prop-y-number prop-width-number prop-height-number prop-color-u32">
+    <div class="each-row-[y..y + height]">
+      <div class="each-column-[x..x + width]">
+        <div class="run-[this.put(column, row, color)]"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="function-tint changes-this prop-color-u32 prop-amount-f32">
+    <div class="each-pixel-[this.pixels.iter_mut()]">
+      <div class="set-[*pixel]-[mix(*pixel, shade(color, 1.0), amount)]"/>
+    </div>
+  </div>
+</div>
+
+<div class="object-Camera">
+  <div class="has-x-f32"/>
+  <div class="has-y-f32"/>
+  <div class="has-dir-[(f32, f32)]"/>
+  <div class="has-plane-[(f32, f32)]"/>
+</div>
+
+<div class="object-Hit export">
+  <div class="has-distance-f32 export"/>
+  <div class="has-cell-u8 export"/>
+  <div class="has-u-f32"/>
+  <div class="has-dark-boolean"/>
+</div>
+
+<div class="function-draw export reads-game-Game changes-canvas-Canvas">
+  <div class="const-player-[&game.player]"/>
+  <div class="const-[(sin, cos)]-[player.angle.sin_cos()]"/>
+  <div class="const-camera-[Camera { x: player.x, y: player.y, dir: (cos, sin), plane: (-sin * PLANE, cos * PLANE) }]"/>
+  <div class="const-depths-[draw_walls(game, &camera, canvas)]"/>
+  <div class="const-target-[draw_sprites(game, &camera, &depths, canvas)]"/>
+  <div class="if-[player.hurt > 0.0]"><div class="run-[canvas.tint(RED_600, player.hurt * 1.2)]"/></div>
+  <div class="const-ahead-[cast(game, &camera, 0.0)]"/>
+  <div class="run-[hud::draw(game, target, &ahead, canvas)]"/>
+</div>
+
+Walk the grid cell by cell until something solid turns up.
+<div class="function-cast reads-game-Game reads-camera-Camera prop-sweep-f32 returns-Hit">
+  <div class="const-dx-[camera.dir.0 + camera.plane.0 * sweep]"/>
+  <div class="const-dy-[camera.dir.1 + camera.plane.1 * sweep]"/>
+  <div class="const-[(mut cell_x, mut cell_y)]-[(camera.x as i32, camera.y as i32)]"/>
+  <div class="const-[(delta_x, delta_y)]-[(dx.recip().abs(), dy.recip().abs())]"/>
+  <div class="const-[(step_x, step_y)]-[(dx.signum() as i32, dy.signum() as i32)]"/>
+  <div class="state-side_x-[delta_x * if dx < 0.0 { camera.x.fract() } else { 1.0 - camera.x.fract() }]"/>
+  <div class="state-side_y-[delta_y * if dy < 0.0 { camera.y.fract() } else { 1.0 - camera.y.fract() }]"/>
+  <div class="forever">
+    <div class="const-dark-[side_x >= side_y]"/>
+    <div class="const-distance-[side_x.min(side_y)]"/>
+    <div class="if-dark">
+      <div class="run-[side_y += delta_y]"/>
+      <div class="run-[cell_y += step_y]"/>
+    </div>
+    <div class="else">
+      <div class="run-[side_x += delta_x]"/>
+      <div class="run-[cell_x += step_x]"/>
+    </div>
+    <div class="const-cell-[game.world.at(cell_x, cell_y)]"/>
+    <div class="if-[cell != b'.']">
+      <div class="const-along-[if dark { camera.x + dx * distance } else { camera.y + dy * distance }]"/>
+      <div class="const-u-[along.rem_euclid(1.0)]"/>
+      <div class="const-mirrored-[if dark { dy > 0.0 } else { dx < 0.0 }]"/>
+      <div class="return-[Hit { distance: distance.max(0.05), cell, u: if mirrored { 1.0 - u } else { u }, dark }]"/>
+    </div>
+  </div>
+</div>
+
+<div class="function-fog prop-distance-f32 returns-f32">
+  <div class="return-[1.0 / (1.0 + distance * distance * 0.035)]"/>
+</div>
+
+<div class="function-draw_walls reads-game-Game reads-camera-Camera changes-canvas-Canvas returns-[f32[]]">
+  <div class="state-depths-[Vec::with_capacity(WIDTH)]"/>
+  <div class="const-locked-[game.unclosed() > 0]"/>
+  <div class="each-column-[0..WIDTH]">
+    <div class="const-sweep-[2.0 * column as f32 / WIDTH as f32 - 1.0]"/>
+    <div class="const-hit-[cast(game, camera, sweep)]"/>
+    <div class="const-height-[WALL / hit.distance]"/>
+    <div class="const-[(top, bottom)]-[(HORIZON - height / 2.0, HORIZON + height / 2.0)]"/>
+    <div class="const-light-[fog(hit.distance) * if hit.dark { 0.72 } else { 1.0 }]"/>
+    <div class="const-ray-[(camera.dir.0 + camera.plane.0 * sweep, camera.dir.1 + camera.plane.1 * sweep)]"/>
+    <div class="each-row-[0..HEIGHT]">
+      <div class="const-y-[row as f32 + 0.5]"/>
+      <div class="const-color-[if y < top {
+        shade(SLATE_950, 0.4 + 1.6 * (1.0 - y / HORIZON))
+      } else if y < bottom {
+        textures::wall(hit.cell, game.theme(), hit.u, (y - top) / height, game.time, locked, light)
+      } else {
+        let reach = WALL * 0.5 / (y - HORIZON);
+        shade(textures::floor(camera.x + ray.0 * reach, camera.y + ray.1 * reach), fog(reach))
+      }]"/>
+      <div class="set-[canvas.pixels[row * WIDTH + column]]-color"/>
+    </div>
+    <div class="run-[depths.push(hit.distance)]"/>
+  </div>
+  <div class="return-depths"/>
+</div>
+
+<div class="object-Sprite">
+  <div class="has-x-f32"/>
+  <div class="has-y-f32"/>
+  <div class="has-art-[sprites::Art]"/>
+  <div class="has-size-f32"/>
+  <div class="has-squash-f32"/>
+  <div class="has-lift-f32"/>
+  <div class="has-flash-boolean"/>
+  <div class="has-z_index-u32"/>
+  <div class="has-enemy-[usize?]"/>
+</div>
+
+<div class="function-gather reads-game-Game returns-[Sprite[]]">
+  <div class="state-list-[Vec::new()]"/>
+  <div class="each-[(index, enemy)]-[game.enemies.iter().enumerate()]">
+    <div class="if-[!enemy.open() && enemy.closing <= 0.0]"><div class="continue"/></div>
+    <div class="const-bounce-[if enemy.awake { (game.time * 9.0 + enemy.x).sin().abs() * 0.06 } else { 0.0 }]"/>
+    <div class="run-[list.push(Sprite {
+      x: enemy.x,
+      y: enemy.y,
+      art: sprites::enemy(enemy.kind),
+      size: enemy.kind.size(),
+      squash: if enemy.open() { 1.0 } else { enemy.closing / Enemy::CLOSING_TIME },
+      lift: bounce,
+      flash: enemy.flash > 0.0,
+      z_index: enemy.kind.z_index(),
+      enemy: enemy.open().then_some(index),
+    })]"/>
+  </div>
+  <div class="each-pickup-[&game.pickups]">
+    <div class="const-art-[if pickup.treat == Treat::Heart { &sprites::HEART } else { &sprites::SCALE }]"/>
+    <div class="run-[list.push(Sprite { x: pickup.x, y: pickup.y, art, size: 0.34, squash: 1.0, lift: 0.1 + (game.time * 3.0).sin() * 0.04, flash: false, z_index: 0, enemy: None })]"/>
+  </div>
+  <div class="each-shot-[&game.shots]">
+    <div class="const-art-[if shot.hostile { &sprites::BOLT } else { &sprites::CLOSING_TAG }]"/>
+    <div class="const-size-[if shot.big { 0.45 } else { 0.3 }]"/>
+    <div class="run-[list.push(Sprite { x: shot.x, y: shot.y, art, size, squash: 1.0, lift: 0.45 - size / 2.0, flash: false, z_index: 0, enemy: None })]"/>
+  </div>
+  <div class="return-list"/>
+</div>
+
+Painter's algorithm, except z-[9999] is painted last and skips the depth test.
+Returns the enemy under the crosshair.
+<div class="function-draw_sprites reads-game-Game reads-camera-Camera reads-depths-[f32[]] changes-canvas-Canvas returns-[usize?]">
+  <div class="state-list-[gather(game)]"/>
+  <div class="const-range-[|sprite: &Sprite| (sprite.x - camera.x).hypot(sprite.y - camera.y)]"/>
+  <div class="run-[list.sort_by(|a, b| a.z_index.cmp(&b.z_index).then(range(b).total_cmp(&range(a))))]"/>
+  <div class="const-inverse-[1.0 / (camera.plane.0 * camera.dir.1 - camera.dir.0 * camera.plane.1)]"/>
+  <div class="state-target-None"/>
+  <div class="each-sprite-[&list]">
+    <div class="const-[(dx, dy)]-[(sprite.x - camera.x, sprite.y - camera.y)]"/>
+    <div class="const-across-[inverse * (camera.dir.1 * dx - camera.dir.0 * dy)]"/>
+    <div class="const-depth-[inverse * (camera.plane.0 * dy - camera.plane.1 * dx)]"/>
+    <div class="if-[depth < 0.15]"><div class="continue"/></div>
+    <div class="const-center-[WIDTH as f32 / 2.0 * (1.0 + across / depth)]"/>
+    <div class="const-[(width, height)]-[(WALL * sprite.size / depth, WALL * sprite.size * sprite.squash / depth)]"/>
+    <div class="const-left-[center - width / 2.0]"/>
+    <div class="const-top-[HORIZON + WALL * (0.5 - sprite.lift) / depth - height]"/>
+    <div class="const-light-[if sprite.z_index > 0 { 1.0 } else { fog(depth).max(0.45) }]"/>
+    <div class="each-column-[left.max(0.0) as usize..(left + width).clamp(0.0, WIDTH as f32) as usize]">
+      <div class="if-[sprite.z_index == 0 && depth > depths[column]]"><div class="continue"/></div>
+      <div class="if-[column == WIDTH / 2 && sprite.enemy.is_some()]"><div class="set-target-[sprite.enemy]"/></div>
+      <div class="each-row-[top.max(0.0) as usize..(top + height).clamp(0.0, HEIGHT as f32) as usize]">
+        <div class="const-u-[(column as f32 + 0.5 - left) / width]"/>
+        <div class="const-v-[(row as f32 + 0.5 - top) / height]"/>
+        <div class="if-[let Some(color) = sprites::sample(sprite.art, u, v)]">
+          <div class="const-color-[if sprite.flash { shade(ORANGE_500, 1.6) } else { shade(color, light) }]"/>
+          <div class="set-[canvas.pixels[row * WIDTH + column]]-color"/>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="return-target"/>
+</div>

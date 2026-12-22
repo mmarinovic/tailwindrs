@@ -1,0 +1,85 @@
+<!-- A div with a title bar and opinions about its position. -->
+
+<div class="import-[crate::apps::{App, Order}]"/>
+<div class="import-[crate::screen::{HEIGHT, Rect, Screen, WIDTH}]"/>
+<div class="import-[crate::theme]"/>
+<div class="import-[alloc::boxed::Box]"/>
+
+<div class="const-TITLE-26 export type-number"/>
+<div class="const-BORDER-6 type-number"/>
+<div class="const-SHADOW-5 type-number"/>
+
+<div class="object-Window export">
+  <div class="has-app-[Box<dyn App>] export"/>
+  <div class="has-x-number export"/>
+  <div class="has-y-number export"/>
+  <div class="has-bounce-boolean export"/>
+  <div class="has-lift-number"/>
+</div>
+
+<div class="methods-Window">
+  <div class="function-new export prop-app-[Box<dyn App>] prop-x-number prop-y-number returns-Self">
+    <div class="return-[Self { app, x, y, bounce: false, lift: 0 }]"/>
+  </div>
+
+  <div class="function-frame reads-this returns-Rect">
+    <div class="const-[(width, height)]-[this.app.size()]"/>
+    <div class="return-[Rect::new(this.x, this.y - this.lift, width + BORDER * 2, height + TITLE + BORDER)]"/>
+  </div>
+
+  <div class="function-area export reads-this returns-Rect">
+    <div class="const-frame-[this.frame()]"/>
+    <div class="return-[Rect { width: frame.width + SHADOW, height: frame.height + SHADOW, ..frame }]"/>
+  </div>
+
+  <div class="function-content export reads-this returns-Rect">
+    <div class="const-[(width, height)]-[this.app.size()]"/>
+    <div class="return-[Rect::new(this.x + BORDER, this.y - this.lift + TITLE, width, height)]"/>
+  </div>
+
+  Keep a corner of the title bar on the screen, whatever anyone says.
+  <div class="function-place export changes-this prop-x-number prop-y-number">
+    <div class="set-[this.x]-[x.clamp(60 - this.frame().width, WIDTH - 60)]"/>
+    <div class="set-[this.y]-[y.clamp(0, HEIGHT - 60)]"/>
+  </div>
+
+  <div class="function-swing export changes-this prop-now-u32">
+    <div class="const-phase-[(now / 8 % 100) as i32 - 50]"/>
+    <div class="set-[this.lift]-[if this.bounce { (2500 - phase * phase) / 60 } else { 0 }]"/>
+  </div>
+
+  <div class="function-obey export changes-this reads-order-Order">
+    <div class="switch-[*order]">
+      <div class="case-[Order::Center]">
+        <div class="const-frame-[this.frame()]"/>
+        <div class="run-[this.place((WIDTH - frame.width) / 2, ((HEIGHT - 28 - frame.height) / 2).max(0))]"/>
+      </div>
+      <div class="case-[Order::Translate(dx, dy)]"><div class="run-[this.place(this.x + dx, this.y + dy)]"/></div>
+      <div class="case-[Order::Bounce(bounce)]"><div class="set-[this.bounce]-bounce"/></div>
+      <div class="case-[Order::Scale(scale)]"><div class="run-[this.app.scale(scale)]"/></div>
+      <div class="default"/>
+    </div>
+  </div>
+
+  <div class="function-draw export reads-this changes-screen-Screen prop-dark-boolean prop-radius-number prop-focused-boolean">
+    <div class="const-frame-[this.frame()]"/>
+    <div class="const-content-[this.content()]"/>
+    <div class="const-covered-[screen.clip.overlap(content) == screen.clip]"/>
+    <div class="if-[!covered]">
+      <div class="const-[(bar, ink)]-[match (dark, focused) {
+        (true, true) => (theme::SLATE_800, theme::WHITE),
+        (true, false) => (theme::SLATE_900, theme::SLATE_500),
+        (false, true) => (theme::WHITE, theme::SLATE_950),
+        (false, false) => (theme::SLATE_300, theme::SLATE_500),
+      }]"/>
+      <div class="run-[screen.rounded(Rect { x: frame.x + SHADOW, y: frame.y + SHADOW, ..frame }, radius, theme::SLATE_950)]"/>
+      <div class="run-[screen.rounded(frame, radius, bar)]"/>
+      <div class="run-[screen.rounded(Rect::new(frame.x + 9, frame.y + 8, 10, 10), 5, if focused { theme::RED_500 } else { theme::SLATE_500 })]"/>
+      <div class="run-[screen.text(frame.x + 28, frame.y + 5, ink, this.app.name())]"/>
+    </div>
+    <div class="const-outer-[screen.clip]"/>
+    <div class="set-[screen.clip]-[outer.overlap(content)]"/>
+    <div class="run-[this.app.draw(screen, content.x, content.y, dark)]"/>
+    <div class="set-[screen.clip]-outer"/>
+  </div>
+</div>

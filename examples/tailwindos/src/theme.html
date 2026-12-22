@@ -1,0 +1,37 @@
+<!-- Colours by name, for the shell. -->
+
+<div class="import-[divgeon::render::palette::*] export"/>
+
+<div class="const-BLUE_600-0x2563eb export type-u32"/>
+
+<div class="const-COLORS-[[
+  ("black", BLACK),
+  ("white", WHITE),
+  ("slate-300", SLATE_300),
+  ("slate-500", SLATE_500),
+  ("slate-700", SLATE_700),
+  ("slate-900", SLATE_900),
+  ("red-500", RED_500),
+  ("orange-500", ORANGE_500),
+  ("amber-400", AMBER_400),
+  ("emerald-400", EMERALD_400),
+  ("emerald-700", EMERALD_700),
+  ("cyan-300", CYAN_300),
+  ("sky-500", SKY_500),
+  ("sky-800", SKY_800),
+  ("blue-600", BLUE_600),
+  ("indigo-500", INDIGO_500),
+  ("violet-400", VIOLET_400),
+  ("violet-600", VIOLET_600),
+  ("pink-500", PINK_500),
+  ("rose-800", ROSE_800),
+]] export type-[[(&str, u32); 20]]"/>
+
+<div class="function-color export prop-name-text returns-[u32?]">
+  <div class="return-[COLORS.iter().find(|(known, _)| *known == name).map(|(_, value)| *value)]"/>
+</div>
+
+<div class="function-darken export prop-color-u32 returns-u32">
+  <div class="const-channel-[|shift: u32| ((color >> shift & 255) * 7 / 8) << shift]"/>
+  <div class="return-[channel(16) | channel(8) | channel(0)]"/>
+</div>

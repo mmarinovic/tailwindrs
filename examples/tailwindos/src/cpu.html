@@ -1,0 +1,110 @@
+<!-- Ports, interrupts and time. -->
+
+<div class="import-[crate::input]"/>
+<div class="import-[core::arch::asm]"/>
+<div class="import-[core::sync::atomic::{AtomicU32, Ordering::Relaxed}]"/>
+
+<div class="const-TIMER-32 type-u32"/>
+<div class="const-KEYBOARD-33 type-u32"/>
+<div class="const-SERIAL-36 type-u32"/>
+
+<div class="global-CLOCK-[AtomicU32::new(0)] type-AtomicU32"/>
+<div class="global-GATES-[[0; 48]] changeable type-[[u64; 48]]"/>
+
+<div class="function-write8 export prop-port-u16 prop-value-u8">
+  <div class="!run-[asm!("out dx, al", in("dx") port, in("al") value, options(nomem, nostack, preserves_flags))]"/>
+</div>
+
+<div class="function-read8 export prop-port-u16 returns-u8">
+  <div class="state-value-0 type-u8"/>
+  <div class="!run-[asm!("in al, dx", in("dx") port, inout("al") value, options(nomem, nostack, preserves_flags))]"/>
+  <div class="return-value"/>
+</div>
+
+<div class="function-write16 export prop-port-u16 prop-value-u16">
+  <div class="!run-[asm!("out dx, ax", in("dx") port, in("ax") value, options(nomem, nostack, preserves_flags))]"/>
+</div>
+
+<div class="function-write32 export prop-port-u16 prop-value-u32">
+  <div class="!run-[asm!("out dx, eax", in("dx") port, in("eax") value, options(nomem, nostack, preserves_flags))]"/>
+</div>
+
+<div class="function-read32 export prop-port-u16 returns-u32">
+  <div class="state-value-0 type-u32"/>
+  <div class="!run-[asm!("in eax, dx", in("dx") port, inout("eax") value, options(nomem, nostack, preserves_flags))]"/>
+  <div class="return-value"/>
+</div>
+
+What the stubs in boot.html leave on the stack.
+<div class="object-Frame export attr-[repr(C)]">
+  <div class="has-registers-[[u32; 8]]"/>
+  <div class="has-stub-u32"/>
+  <div class="has-details-[[u32; 3]]"/>
+</div>
+
+<div class="function-stubs returns-u32">
+  <div class="state-address-0 type-u32"/>
+  <div class="!run-[asm!("lea {}, [interrupt_stubs]", inout(reg) address, options(nomem, nostack, preserves_flags))]"/>
+  <div class="return-address"/>
+</div>
+
+<div class="function-start export">
+  <div class="const-first-[stubs()]"/>
+  <div class="each-vector-[0..48u32]">
+    <div class="const-address-[u64::from(first + vector * 16)]"/>
+    <div class="!set-[GATES[vector as usize]]-[(address & 0xffff_0000) << 32 | 0x8e00 << 32 | 8 << 16 | address & 0xffff]"/>
+  </div>
+  <div class="const-pointer-[[(48 * 8 - 1) | (&raw const GATES as u32) << 16, &raw const GATES as u32 >> 16]] type-[[u32; 2]]"/>
+
+  Move the hardware interrupts out of the way of the exceptions.
+  <div class="each-[(port, value)]-[[(0x20, 0x11), (0xa0, 0x11), (0x21, 0x20), (0xa1, 0x28), (0x21, 4), (0xa1, 2), (0x21, 1), (0xa1, 1), (0x21, 0b1110_1100), (0xa1, 0xff)]]">
+    <div class="run-[write8(port, value)]"/>
+  </div>
+
+  250 ticks a second.
+  <div class="const-divisor-[1_193_182u32 / 250]"/>
+  <div class="run-[write8(0x43, 0x34)]"/>
+  <div class="run-[write8(0x40, divisor as u8)]"/>
+  <div class="run-[write8(0x40, (divisor >> 8) as u8)]"/>
+  <div class="!run-[asm!("lidt [{}]", "sti", in(reg) &pointer)]"/>
+</div>
+
+<div class="function-interrupt expose reads-frame-Frame">
+  <div class="const-vector-[(frame.stub - stubs()) / 16]"/>
+  <div class="switch-vector">
+    <div class="case-TIMER"><div class="run-[CLOCK.fetch_add(4, Relaxed)]"/></div>
+    <div class="case-KEYBOARD"><div class="run-[input::push(u32::from(read8(0x60)))]"/></div>
+    <div class="case-SERIAL">
+      <div class="while-[read8(0x3fd) & 1 == 1]"><div class="run-[input::push(0x100 | u32::from(read8(0x3f8)))]"/></div>
+    </div>
+    <div class="case-[0..32]">
+      <div class="run-[panic!("exception {vector} with {:x?} and {:x?}", frame.details, frame.registers)]"/>
+    </div>
+    <div class="default"/>
+  </div>
+  <div class="if-[vector >= 40]"><div class="run-[write8(0xa0, 0x20)]"/></div>
+  <div class="run-[write8(0x20, 0x20)]"/>
+</div>
+
+<div class="function-milliseconds export returns-u32">
+  <div class="return-[CLOCK.load(Relaxed)]"/>
+</div>
+
+<div class="function-sleep export">
+  <div class="!run-[asm!("hlt")]"/>
+</div>
+
+<div class="function-wait export prop-duration-u32">
+  <div class="const-end-[milliseconds() + duration]"/>
+  <div class="while-[milliseconds() < end]"><div class="run-[sleep()]"/></div>
+</div>
+
+<div class="function-halt export">
+  <div class="!run-[asm!("cli", "hlt")]"/>
+</div>
+
+Ask the keyboard controller to pull the plug. It has been able to do that since 1984.
+<div class="function-reboot export returns-[!]">
+  <div class="run-[write8(0x64, 0xfe)]"/>
+  <div class="forever"><div class="run-[halt()]"/></div>
+</div>

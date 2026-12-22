@@ -1,0 +1,144 @@
+<!-- 800 by 500 pixels, a font borrowed from the graphics card, and a clip rectangle. -->
+
+<div class="import-[crate::cpu::{read32, write16, write32}]"/>
+<div class="import-[alloc::{vec, vec::Vec}]"/>
+<div class="import-[core::sync::atomic::{AtomicU32, Ordering::Relaxed}]"/>
+
+<div class="const-WIDTH-800 export type-number"/>
+<div class="const-HEIGHT-500 export type-number"/>
+<div class="const-GLYPHS-4096 type-usize"/>
+
+<div class="global-FRAMEBUFFER-[AtomicU32::new(0)] type-AtomicU32"/>
+<div class="global-FONT-[[const { AtomicU32::new(0) }; GLYPHS / 4]] type-[[AtomicU32; GLYPHS / 4]]"/>
+
+<div class="object-Rect export can-[copy, compare]">
+  <div class="has-x-number export"/>
+  <div class="has-y-number export"/>
+  <div class="has-width-number export"/>
+  <div class="has-height-number export"/>
+</div>
+
+<div class="methods-Rect">
+  <div class="function-new export prop-x-number prop-y-number prop-width-number prop-height-number returns-Self">
+    <div class="return-[Self { x, y, width, height }]"/>
+  </div>
+
+  <div class="function-overlap export prop-this prop-other-Self returns-Self">
+    <div class="const-[(x, y)]-[(this.x.max(other.x), this.y.max(other.y))]"/>
+    <div class="const-width-[(this.x + this.width).min(other.x + other.width) - x]"/>
+    <div class="const-height-[(this.y + this.height).min(other.y + other.height) - y]"/>
+    <div class="return-[Self { x, y, width: width.max(0), height: height.max(0) }]"/>
+  </div>
+
+  <div class="function-empty export prop-this returns-boolean">
+    <div class="return-[this.width == 0 || this.height == 0]"/>
+  </div>
+
+  <div class="function-contains export prop-this prop-x-number prop-y-number returns-boolean">
+    <div class="return-[(this.x..this.x + this.width).contains(&x) && (this.y..this.y + this.height).contains(&y)]"/>
+  </div>
+</div>
+
+<div class="const-ALL-[Rect { x: 0, y: 0, width: WIDTH, height: HEIGHT }] export type-Rect"/>
+
+<div class="object-Screen export">
+  <div class="has-pixels-[u32[]]"/>
+  <div class="has-clip-Rect export"/>
+</div>
+
+The BIOS left its font in plane 2 of video memory. Nobody is using it, so it is ours now.
+<div class="function-borrow_font">
+  <div class="each-[(port, value)]-[[(0x3c4, 0x0402), (0x3c4, 0x0704), (0x3ce, 0x0204), (0x3ce, 0x0005), (0x3ce, 0x0406)]]">
+    <div class="run-[write16(port, value)]"/>
+  </div>
+  <div class="each-[(index, cell)]-[FONT.iter().enumerate()]">
+    <div class="const-address-[0xa0000 + (index / 4 * 32 + index % 4 * 4) as u32]"/>
+    <div class="const-bytes-[[0, 1, 2, 3].map(|offset| unsafe { ((address + offset) as *const u8).read_volatile() })]"/>
+    <div class="run-[cell.store(u32::from_le_bytes(bytes), Relaxed)]"/>
+  </div>
+</div>
+
+Ask every device on the bus whether it is a display, and where it keeps its pixels.
+<div class="function-find_framebuffer returns-u32">
+  <div class="const-read-[|device: u32, register: u32| {
+    write32(0xcf8, 0x8000_0000 | device << 11 | register);
+    read32(0xcfc)
+  }]"/>
+  <div class="const-display-[(0..32).find(|device| read(*device, 8) >> 24 == 3)]"/>
+  <div class="return-[read(display.expect("no display found"), 0x10) & !15]"/>
+</div>
+
+<div class="methods-Screen">
+  <div class="function-start export returns-Self">
+    <div class="run-[borrow_font()]"/>
+    <div class="run-[FRAMEBUFFER.store(find_framebuffer(), Relaxed)]"/>
+    <div class="each-[(register, value)]-[[(4, 0), (1, WIDTH as u16), (2, HEIGHT as u16), (3, 32), (4, 0x41)]]">
+      <div class="run-[write16(0x1ce, register)]"/>
+      <div class="run-[write16(0x1cf, value)]"/>
+    </div>
+    <div class="return-[Self::rescue()]"/>
+  </div>
+
+  A second screen on the same hardware, for when the first one belongs to code that just crashed.
+  <div class="function-rescue export returns-Self">
+    <div class="return-[Self { pixels: vec![0; (WIDTH * HEIGHT) as usize], clip: ALL }]"/>
+  </div>
+
+  <div class="function-fill export changes-this prop-x-number prop-y-number prop-width-number prop-height-number prop-color-u32">
+    <div class="const-area-[Rect::new(x, y, width, height).overlap(this.clip)]"/>
+    <div class="each-row-[area.y..area.y + area.height]">
+      <div class="const-start-[(row * WIDTH + area.x) as usize]"/>
+      <div class="run-[this.pixels[start..start + area.width as usize].fill(color)]"/>
+    </div>
+  </div>
+
+  <div class="function-rounded export changes-this prop-area-Rect prop-radius-number prop-color-u32">
+    <div class="each-row-[0..area.height]">
+      <div class="const-edge-[radius - 1 - row.min(area.height - 1 - row)]"/>
+      <div class="const-inset-[if edge < 0 { 0 } else { (0..=radius).find(|inset| (radius - inset) * (radius - inset) + edge * edge <= radius * radius).unwrap_or(0) }]"/>
+      <div class="run-[this.fill(area.x + inset, area.y + row, area.width - inset * 2, 1, color)]"/>
+    </div>
+  </div>
+
+  <div class="function-text export changes-this prop-x-number prop-y-number prop-color-u32 prop-message-text">
+    <div class="each-[(index, character)]-[message.bytes().enumerate()]">
+      <div class="const-left-[x + index as i32 * 8]"/>
+      <div class="if-[Rect::new(left, y, 8, 16).overlap(this.clip).empty()]"><div class="continue"/></div>
+      <div class="each-row-[0..16]">
+        <div class="const-word-[FONT[character as usize * 4 + row / 4].load(Relaxed)]"/>
+        <div class="const-bits-[word >> (row % 4 * 8) & 255]"/>
+        <div class="each-column-[(0..8).filter(|column| bits >> (7 - column) & 1 == 1)]">
+          <div class="const-[(at_x, at_y)]-[(left + column, y + row as i32)]"/>
+          <div class="if-[this.clip.contains(at_x, at_y)]"><div class="set-[this.pixels[(at_y * WIDTH + at_x) as usize]]-color"/></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  Copies a picture made of 0xAABBGGRR pixels, enlarged a whole number of times.
+  <div class="function-picture export changes-this prop-x-number prop-y-number prop-width-number prop-scale-number reads-pixels-[u32[]]">
+    <div class="const-height-[pixels.length as i32 / width]"/>
+    <div class="const-area-[Rect::new(x, y, width * scale, height * scale).overlap(this.clip)]"/>
+    <div class="each-row-[area.y..area.y + area.height]">
+      <div class="const-line-[((row - y) / scale * width) as usize]"/>
+      <div class="const-source-[&pixels[line..line + width as usize]]"/>
+      <div class="const-start-[(row * WIDTH) as usize]"/>
+      <div class="const-target-[&mut this.pixels[start + area.x as usize..start + (area.x + area.width) as usize]]"/>
+      <div class="each-[(column, pixel)]-[target.iter_mut().enumerate()]">
+        <div class="const-color-[source[((column as i32 + area.x - x) / scale) as usize]]"/>
+        <div class="set-[*pixel]-[color.swap_bytes() >> 8]"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="function-present export reads-this prop-area-Rect">
+    <div class="const-area-[area.overlap(ALL)]"/>
+    <div class="const-screen-[FRAMEBUFFER.load(Relaxed) as *mut u32]"/>
+    <div class="each-row-[area.y..area.y + area.height]">
+      <div class="const-start-[(row * WIDTH + area.x) as usize]"/>
+      <div class="!run-[screen.add(start).copy_from_nonoverlapping(this.pixels.as_ptr().add(start), area.width as usize)]"/>
+    </div>
+  </div>
+
+  <div class="function-present_all export reads-this"><div class="run-[this.present(ALL)]"/></div>
+</div>
