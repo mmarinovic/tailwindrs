@@ -200,7 +200,7 @@ This is how a route looks. The `?` shows a 404 page when there is no such post:
 </div>
 ```
 
-Inside `html`, a div is finally just a div: the tags are real and the classes are CSS. Braces show a value, always escaped, and a `<template>` holds code. The server itself is [written in TailwindRS](lib/web/src) too.
+Inside `html`, a div is finally just a div: the tags are real and the classes are CSS. Braces show a value, escaped unless it is already `Html`, and a `<template>` holds code. The server itself is [written in TailwindRS](lib/web/src) too.
 
 The blog has no login, so anybody who can open it can delete your posts. By default that is only you, because it listens on your own computer. The [reference](docs/reference.md#web-servers) has the rest.
 

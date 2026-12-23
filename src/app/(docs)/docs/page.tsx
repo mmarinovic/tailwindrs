@@ -91,7 +91,7 @@ const utilityRows: { utility: string; rust: string; body: boolean; note?: string
   { utility: 'get-[/path/:name]', rust: '("GET", ["path", name]) => { … }', body: true, note: 'Child of server. Shows something.' },
   { utility: 'post-[/path]', rust: '("POST", ["path"]) => { … }', body: true, note: 'Child of server. Changes something.' },
   { utility: 'catch-{problem}', rust: '|problem| { … }', body: true, note: 'Child of server. The page for everything that goes wrong.' },
-  { utility: 'html, html-{name}', rust: 'return html; let name = html;', body: true, note: 'Its children are a real page. Braces show a value, escaped, and a template holds code.' },
+  { utility: 'html, html-{name}', rust: 'return html; let name = html;', body: true, note: 'Its children are a real page. Braces show a value, escaped unless it is already Html, and a template holds code.' },
   { utility: 'import-[path]', rust: 'use path;', body: false, note: 'Top level only.' },
   { utility: 'module-{name}', rust: 'mod name;', body: true, note: 'Another file. With children, an inline module.' },
   { utility: 'export', rust: 'pub', body: false, note: 'Lets other files use it.' },

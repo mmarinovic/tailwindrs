@@ -106,7 +106,7 @@ export default function Syntax() {
               <section id="server" className="lesson">
                 <h2>Web servers</h2>
                 <Prose text="A `server` answers browsers. Each `get` is a page, and each `post` is a form that somebody sent. A `:name` in the address arrives as a prop, and so do the fields of a form." />
-                <Prose text="Inside `html` everything is a real page: the tags are tags and the classes are CSS. Braces show a value, always escaped, and a `<template>` holds code. Add `dep-web-[tailwindrs]` to your `tailwind.config.html` and run it." />
+                <Prose text="Inside `html` everything is a real page: the tags are tags and the classes are CSS. Braces show a value, escaped unless it is already `Html`, and a `<template>` holds code. Add `dep-web-[tailwindrs]` to your `tailwind.config.html` and run it." />
                 <div className="one">
                   <Code code={serverProject} lang="html" label="A web server" />
                 </div>
