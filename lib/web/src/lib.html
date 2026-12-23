@@ -1,0 +1,19 @@
+<!-- What `server` and `html` are made of. -->
+
+<div class="module-field"/>
+<div class="module-html"/>
+<div class="module-problem"/>
+<div class="module-request"/>
+<div class="module-response"/>
+<div class="module-server"/>
+<div class="test:module-tests"/>
+
+<div class="import-[field::Field] export"/>
+<div class="import-[html::{Html, Show}] export"/>
+<div class="import-[problem::{Problem, bad_request, no_page, not_found, wrong_method}] export"/>
+<div class="import-[request::Request] export"/>
+<div class="import-[response::{Response, explain, file, redirect}] export"/>
+<div class="import-[server::serve] export"/>
+
+What a route gives back. The `?` in a route hands over the Problem.
+<div class="alias-Answer-[Result<Response, Problem>] export"/>

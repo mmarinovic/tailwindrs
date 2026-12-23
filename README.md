@@ -50,6 +50,14 @@ The shooter needed something to run on.
 
 That is **TailwindOS**, an operating system. It is a real 32-bit kernel with a heap, interrupts, windows and a shell, and every command is a class. Type `center` and it centers a div. Type `open divgeon` and you can play the shooter inside it. Type `crash` and it does that too.
 
+### A web server
+
+[`examples/blog`](examples/blog) is a blog with a database. You can write, edit and delete posts, and they are still there after a restart. The routes are divs, the pages are divs, and the posts are mostly about divs.
+
+```bash
+bun bin/tailwindrs.ts run examples/blog
+```
+
 ## Features
 
 - 🧑‍🎨 **Words you know** - `state`, `const`, `each`, `switch`, `export`, `this`
@@ -59,6 +67,7 @@ That is **TailwindOS**, an operating system. It is a real 32-bit kernel with a h
 - 📱 **Responsive** - `sm:`, `md:` and `lg:` target 16, 32 and 64-bit CPUs
 - ❗ **`!important`** - Means `unsafe`. It always did
 - 🧱 **Objects, options, methods, modules** - All divs
+- 🌐 **Web servers** - `get-[/]` is a page. It is also a div
 - 🔍 **Good errors** - "did you mean `text-hello`?", pointing at your exact class
 - 🎮 **Runs DIVGEON** - The only benchmark that matters
 - 🖥️ **Runs without an operating system** - By being one
@@ -160,6 +169,40 @@ tailwindos/
 ```
 
 `bun bin/tailwindrs.ts build examples/tailwindos --release` makes a Multiboot kernel, after `rustup target add i686-unknown-linux-gnu`. The website boots it on [v86](https://github.com/copy/v86), an emulated PC. A test boots it too, types `center`, opens and closes DIVGEON, and then crashes it on purpose.
+
+## A full project: a blog
+
+```
+blog/
+├── tailwind.config.html     # a web server and SQLite
+└── src/
+    ├── main.html            # every address the blog answers
+    ├── posts.html           # the database
+    ├── views.html           # the pages. HTML, in HTML
+    ├── samples.html         # something to read on day one
+    ├── tests.html
+    └── style.css            # actual CSS
+```
+
+This is how a route looks. The `?` shows a 404 page when there is no such post:
+
+```html
+<div class="server port-3000">
+  <div class="get-[/posts/:id] prop-id-i64">
+    <div class="const-post-[posts.find(id)?]"></div>
+    <div class="html">
+      <h1>{post.title}</h1>
+      <template class="each-line-[post.body.lines()]">
+        <p>{line}</p>
+      </template>
+    </div>
+  </div>
+</div>
+```
+
+Inside `html`, a div is finally just a div: the tags are real and the classes are CSS. Braces show a value, always escaped, and a `<template>` holds code. The server itself is [written in TailwindRS](lib/web/src) too.
+
+The blog has no login, so anybody who can open it can delete your posts. By default that is only you, because it listens on your own computer. The [reference](docs/reference.md#web-servers) has the rest.
 
 ## Smaller examples
 

@@ -1,0 +1,234 @@
+<!-- What the browser sent, read with a limit on everything. -->
+
+<div class="import-[std::io::{ErrorKind, Read}]"/>
+<div class="import-[std::time::{Duration, Instant}]"/>
+<div class="import-[crate::{Problem, bad_request}]"/>
+
+<div class="const-HEAD_LIMIT-[16 * 1024] type-usize"/>
+<div class="const-BODY_LIMIT-[1024 * 1024] type-usize"/>
+<div class="const-PATIENCE-[Duration::from_secs(20)] type-Duration"/>
+
+Names and values, in the order they came.
+<div class="object-Pairs can-[print, default]">
+  <div class="has-list-[(text, text)[]]"/>
+</div>
+
+<div class="methods-Pairs">
+  <div class="function-find reads-this prop-name-text returns-[Option<&str>]">
+    <div class="return-[this.list.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str())]"/>
+  </div>
+
+  <div class="function-push changes-this prop-name-text prop-value-text">
+    <div class="run-[this.list.push((name.to_string(), value.to_string()))]"/>
+  </div>
+</div>
+
+<div class="object-Request export can-[print, default]">
+  <div class="has-method-text"/>
+  <div class="has-address-text"/>
+  <div class="has-segments-[text[]]"/>
+  <div class="has-query-Pairs"/>
+  <div class="has-form-Pairs"/>
+  <div class="has-headers-Pairs"/>
+  <div class="has-body-[u8[]]"/>
+  <div class="has-size-usize"/>
+</div>
+
+<div class="methods-Request">
+  HEAD is GET without the page, so routes only ever see GET.
+  <div class="function-method export reads-this returns-[&str]">
+    <div class="return-[if this.only_head() { "GET" } else { &this.method }]"/>
+  </div>
+
+  <div class="function-only_head export reads-this returns-boolean">
+    <div class="return-[this.method == "HEAD"]"/>
+  </div>
+
+  The path and the query, as the browser wrote them.
+  <div class="function-address export reads-this returns-[&str]">
+    <div class="return-[&this.address]"/>
+  </div>
+
+  <div class="function-segments export reads-this returns-[Vec<&str>]">
+    <div class="return-[this.segments.iter().map(String::as_str).collect()]"/>
+  </div>
+
+  A field of the form for POST, or of the query for GET.
+  <div class="function-value export reads-this prop-name-text returns-[Option<&str>]">
+    <div class="return-[if this.method == "POST" { this.form.find(name) } else { this.query.find(name) }]"/>
+  </div>
+
+  <div class="function-header export reads-this prop-name-text returns-[Option<&str>]">
+    <div class="return-[this.headers.find(&name.to_ascii_lowercase())]"/>
+  </div>
+
+  <div class="function-body export reads-this returns-[&[u8]]">
+    <div class="return-[&this.body]"/>
+  </div>
+
+  Browsers say where a form was. Without this, any website could post to a server on your computer.
+  <div class="function-is_from_elsewhere export reads-this returns-boolean">
+    <div class="if-[let Some(site) = this.header("sec-fetch-site")]">
+      <div class="return-[!matches!(site, "same-origin" | "none")]"/>
+    </div>
+    <div class="if-[let Some(origin) = this.header("origin")]">
+      <div class="return-[origin.split_once("://").map(|(_, host)| host) != this.header("host")]"/>
+    </div>
+    <div class="return-false"/>
+  </div>
+</div>
+
+<!-- Reading -->
+
+One read, which gives up on somebody who takes forever. Zero bytes means they left.
+<div class="function-read_some changes-input-[impl Read] changes-bytes-[u8[]] prop-since-Instant returns-[Result<usize, Problem>]">
+  <div class="if-[since.elapsed() > PATIENCE]">
+    <div class="return-[Err(too_slow())]"/>
+  </div>
+  <div class="state-chunk-[[0; 8192]]"/>
+  <div class="forever">
+    <div class="switch-[input.read(&mut chunk)]">
+      <div class="case-[Ok(count)]">
+        <div class="run-[bytes.extend_from_slice(&chunk[..count])]"/>
+        <div class="return-[Ok(count)]"/>
+      </div>
+      <div class="case-[Err(error) if error.kind() == ErrorKind::Interrupted]"/>
+      <div class="case-[Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut)]">
+        <div class="return-[Err(too_slow())]"/>
+      </div>
+      <div class="case-[Err(_)]"><div class="return-[Ok(0)]"/></div>
+    </div>
+  </div>
+</div>
+
+<div class="function-too_slow returns-Problem">
+  <div class="return-[Problem::new(408, "The request took too long to arrive.")]"/>
+</div>
+
+Reads up to the empty line, and gives back what came after it. Browsers like to open a connection
+and then say nothing, which is not a problem, just a None.
+<div class="function-read_head export changes-input-[impl Read] returns-[Result<Option<(Request, Vec<u8>)>, Problem>]">
+  <div class="const-since-[Instant::now()]"/>
+  <div class="state-bytes-[Vec::new()] type-[u8[]]"/>
+  <div class="forever">
+    <div class="const-seen-[bytes.length.saturating_sub(3)]"/>
+    <div class="switch-[read_some(input, &mut bytes, since)]">
+      <div class="case-[Ok(0) | Err(_) if bytes.is_empty()]"><div class="return-[Ok(None)]"/></div>
+      <div class="case-[Ok(0)]"><div class="return-[Err(bad_request("The request stopped halfway."))]"/></div>
+      <div class="case-[Err(problem)]"><div class="return-[Err(problem)]"/></div>
+      <div class="case-[Ok(_)]"/>
+    </div>
+    <div class="const-end-[bytes[seen..].windows(4).position(|four| four == b"\r\n\r\n").map(|at| seen + at)]"/>
+    <div class="if-[end.unwrap_or(bytes.length) > HEAD_LIMIT]">
+      <div class="return-[Err(Problem::new(431, "The address or the headers are too long."))]"/>
+    </div>
+    <div class="if-[let Some(end) = end]">
+      <div class="const-rest-[bytes.split_off(end + 4)]"/>
+      <div class="return-[Ok(Some((parse_head(&String::from_utf8_lossy(&bytes[..end]))?, rest)))]"/>
+    </div>
+  </div>
+</div>
+
+<div class="function-parse_head export prop-head-text returns-[Result<Request, Problem>]">
+  <div class="const-refuse-[|| bad_request("That was not a request we understand.")]"/>
+  <div class="state-lines-[head.split("\r\n")]"/>
+  <div class="const-first-[lines.next().unwrap_or("").split(' ').collect::<Vec<_>>()]"/>
+  <div class="const-[[method, address, version]]-[first[..] else { return Err(refuse()) }]"/>
+  <div class="if-[!version.starts_with("HTTP/1.") || !address.starts_with('/') || !address.bytes().all(|byte| byte.is_ascii_graphic())]">
+    <div class="return-[Err(refuse())]"/>
+  </div>
+
+  <div class="state-headers-[Pairs::default()]"/>
+  <div class="each-line-[lines]">
+    <div class="const-[(name, value)]-[line.split_once(':').ok_or_else(refuse)?]"/>
+    <div class="if-[name.is_empty() || name.contains(char::is_whitespace)]">
+      <div class="return-[Err(refuse())]"/>
+    </div>
+    <div class="run-[headers.push(&name.to_ascii_lowercase(), value.trim())]"/>
+  </div>
+
+  <div class="if-[headers.find("transfer-encoding").is_some()]">
+    <div class="return-[Err(Problem::new(411, "The request has to say how long it is."))]"/>
+  </div>
+  <div class="if-[headers.list.iter().filter(|(name, _)| name == "content-length").count() > 1]">
+    <div class="return-[Err(refuse())]"/>
+  </div>
+  <div class="const-length-[headers.find("content-length").unwrap_or("0")]"/>
+  <div class="if-[length.is_empty() || !length.bytes().all(|byte| byte.is_ascii_digit())]">
+    <div class="return-[Err(refuse())]"/>
+  </div>
+  <div class="const-size-[length.parse().unwrap_or(usize::MAX)] type-usize"/>
+  <div class="if-[size > BODY_LIMIT]">
+    <div class="return-[Err(Problem::new(413, "That is more than this server takes at once."))]"/>
+  </div>
+  <div class="if-[headers.find("content-type").is_some_and(|kind| kind.to_ascii_lowercase().starts_with("multipart/"))]">
+    <div class="return-[Err(Problem::new(415, "This server does not take files."))]"/>
+  </div>
+
+  <div class="const-[(path, query)]-[address.split_once('?').unwrap_or((address, ""))]"/>
+  <div class="state-segments-[Vec::new()]"/>
+  <div class="each-part-[path[1..].split('/')]">
+    <div class="run-[segments.push(decode(part, false)?)]"/>
+  </div>
+  <div class="if-[segments.last().is_some_and(String::is_empty)]">
+    <div class="run-[segments.pop()]"/>
+  </div>
+  <div class="const-query-[parse_pairs(query)?]"/>
+  <div class="return-[Ok(Request {
+    method: method.to_string(),
+    address: address.to_string(),
+    segments,
+    query,
+    headers,
+    size,
+    ..Request::default()
+  })]"/>
+</div>
+
+<div class="function-read_body export changes-input-[impl Read] changes-request-Request prop-[mut body]-[u8[]] returns-[Result<(), Problem>]">
+  <div class="const-since-[Instant::now()]"/>
+  <div class="while-[body.length < request.size]">
+    <div class="if-[read_some(input, &mut body, since)? === 0]">
+      <div class="return-[Err(bad_request("The request stopped halfway."))]"/>
+    </div>
+  </div>
+  <div class="run-[body.truncate(request.size)]"/>
+  <div class="if-[request.header("content-type").is_some_and(|kind| kind.to_ascii_lowercase().starts_with("application/x-www-form-urlencoded"))]">
+    <div class="const-form-[std::str::from_utf8(&body).map_err(|_| unreadable())?]"/>
+    <div class="set-request.form-[parse_pairs(form)?]"/>
+  </div>
+  <div class="set-request.body-body"/>
+  <div class="return-[Ok(())]"/>
+</div>
+
+<div class="function-parse_pairs prop-text-text returns-[Result<Pairs, Problem>]">
+  <div class="state-pairs-[Pairs::default()]"/>
+  <div class="each-pair-[text.split('&').filter(|pair| !pair.is_empty())]">
+    <div class="const-[(name, value)]-[pair.split_once('=').unwrap_or((pair, ""))]"/>
+    <div class="run-[pairs.push(&decode(name, true)?, &decode(value, true)?)]"/>
+  </div>
+  <div class="return-[Ok(pairs)]"/>
+</div>
+
+Turns %C3%A9 into é. In forms, a plus is a space.
+<div class="function-decode prop-text-text prop-plus-boolean returns-[Result<String, Problem>]">
+  <div class="const-bytes-[text.as_bytes()]"/>
+  <div class="state-out-[Vec::with_capacity(bytes.length)]"/>
+  <div class="state-at-0"/>
+  <div class="while-[at < bytes.length]">
+    <div class="const-code-[text.get(at + 1..at + 3).filter(|code| bytes[at] === b'%' && !code.starts_with('+')).and_then(|code| u8::from_str_radix(code, 16).ok())]"/>
+    <div class="if-[let Some(byte) = code]">
+      <div class="run-[out.push(byte)]"/>
+      <div class="run-[at += 3]"/>
+    </div>
+    <div class="else">
+      <div class="run-[out.push(if plus && bytes[at] === b'+' { b' ' } else { bytes[at] })]"/>
+      <div class="run-[at += 1]"/>
+    </div>
+  </div>
+  <div class="return-[String::from_utf8(out).map_err(|_| unreadable())]"/>
+</div>
+
+<div class="function-unreadable returns-Problem">
+  <div class="return-[bad_request("Some of that text is not text.")]"/>
+</div>

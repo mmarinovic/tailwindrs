@@ -190,3 +190,26 @@ export const files = `<!-- src/shop.html -->
 <div class="app">
   <div class="text-[{price()} euros]"></div>
 </div>`
+
+export const serverProject = `<div class="app">
+  <div class="state-visitors-0"></div>
+
+  <div class="server port-3000">
+    <div class="get-[/]">
+      <div class="set-visitors-[visitors + 1]"></div>
+      <div class="html">
+        <h1>Visitor {visitors}</h1>
+        <template class="if-[visitors === 1]">
+          <p>You are the first one here.</p>
+        </template>
+        <a href="/hello/Ada">Say hello</a>
+      </div>
+    </div>
+
+    <div class="get-[/hello/:name] prop-name-text">
+      <div class="html">
+        <h1>Hello, {name}!</h1>
+      </div>
+    </div>
+  </div>
+</div>`

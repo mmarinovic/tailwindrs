@@ -1,4 +1,4 @@
-import { skipCharLiteral, skipStringLiteral } from './scan'
+import { closingBrace, skipCharLiteral, skipStringLiteral } from './scan'
 
 const plainName = /^(?!this$)[A-Za-z_][A-Za-z0-9_]*$/
 const formatSpec = /^(.*[^:]):([^:"']?[<^>]?[+#]?\d*(?:\.\d+)?[a-zA-Z]?\??)$/s
@@ -42,23 +42,6 @@ export function expression(source: string): string {
   return out
 }
 
-function closingBrace(text: string, start: number): number {
-  let depth = 0
-  let i = start
-  while (i < text.length) {
-    if (text[i] === '"') {
-      const end = skipStringLiteral(text, i)
-      if (end < 0) return -1
-      i = end
-      continue
-    }
-    if (text[i] === '{') depth++
-    else if (text[i] === '}' && --depth === 0) return i
-    i++
-  }
-  return -1
-}
-
 function template(text: string, quoted = false): string {
   let format = ''
   const values: string[] = []
@@ -92,6 +75,18 @@ function template(text: string, quoted = false): string {
 export function displayText(source: string): string {
   const quoted = isStringLiteral(source)
   return template(quoted ? source.slice(1, -1) : source, quoted)
+}
+
+// The value of a brace in a page. With a format, as in `{price:.2}`, it is formatted first.
+export function shownValue(source: string): string {
+  const inner = source.trim()
+  if (formatSpec.exec(inner)?.[2]) return `&format_args!(${template(`{${inner}}`)})`
+  const code = expression(inner)
+  return /^[\w.:]+(?:\([^()]*\))?$/.test(code) ? `&${code}` : `&(${code})`
+}
+
+export function stringLiteral(text: string): string {
+  return `"${text.replace(/[\\"]/g, '\\$&').replaceAll('\n', '\\n').replaceAll('\r', '\\r').replaceAll('\t', '\\t')}"`
 }
 
 const suffixed = /((?:[A-Za-z_][\w:]*)(?:<[^<>[\]?]*>)?|\([^()[\]?]*\))(\[\]|\?)/

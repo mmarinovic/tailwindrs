@@ -39,3 +39,20 @@ export function skipBracket(text: string, start: number): number {
   }
   return -1
 }
+
+export function closingBrace(text: string, start: number): number {
+  let depth = 0
+  let i = start
+  while (i < text.length) {
+    if (text[i] === '"') {
+      const end = skipStringLiteral(text, i)
+      if (end < 0) return -1
+      i = end
+      continue
+    }
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return i
+    i++
+  }
+  return -1
+}

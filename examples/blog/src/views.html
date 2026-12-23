@@ -1,0 +1,137 @@
+<!-- The pages. Inside `html` the tags are real, the classes are CSS and braces show a value.
+     A template is code. Values are always escaped. -->
+
+<div class="import-[web::{Html, Problem}]"></div>
+<div class="import-[crate::posts::{Draft, Post}]"></div>
+
+<div class="function-layout prop-title-text prop-content-Html returns-Html">
+  <div class="html">
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+        <title>{title}</title>
+        <link rel="icon" href="/icon.svg">
+        <link rel="stylesheet" href="/style.css">
+      </head>
+      <body>
+        <header class="nav">
+          <a class="brand" href="/"><img src="/icon.svg" alt="" width="34" height="34">Div Diary</a>
+          <a class="button" href="/posts/new">Write</a>
+        </header>
+        {content}
+        <footer class="band">
+          <p>This page came from a server made of divs.</p>
+        </footer>
+      </body>
+    </html>
+  </div>
+</div>
+
+<div class="function-home export reads-posts-[Post[]] returns-Html">
+  <div class="html-content">
+    <main>
+      <div class="band bricks">
+        <h1>Div Diary</h1>
+        <p class="lead">Notes from inside a class attribute.</p>
+      </div>
+      <div class="band">
+        <template class="if-[posts.is_empty()]">
+          <h2>Nothing here yet</h2>
+          <p class="gap">An empty div, really. <a href="/posts/new">Write the first post</a>.</p>
+        </template>
+        <template class="each-post-[posts]">
+          <article class="card">
+            <h2><a href="/posts/{post.id}">{post.title}</a></h2>
+            <p>{post.teaser()}</p>
+            <time datetime="{post.written}">{post.written}</time>
+          </article>
+        </template>
+      </div>
+    </main>
+  </div>
+  <div class="return-[layout("Div Diary", content)]"></div>
+</div>
+
+<div class="function-post export reads-post-Post returns-Html">
+  <div class="html-content">
+    <main>
+      <div class="band bricks green">
+        <h1 class="title">{post.title}</h1>
+        <time datetime="{post.written}">{post.written}</time>
+      </div>
+      <div class="band">
+        <div class="prose">
+          <template class="each-paragraph-[post.body.split("\n\n")]">
+            <p>{paragraph}</p>
+          </template>
+        </div>
+        <div class="actions">
+          <a class="button quiet" href="/posts/{post.id}/edit">Edit</a>
+          <details>
+            <summary class="button quiet">Delete</summary>
+            <form method="post" action="/posts/{post.id}/delete">
+              <p>There is no undo.</p>
+              <button class="button danger">Delete it for good</button>
+            </form>
+          </details>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="return-[layout(&post.title, content)]"></div>
+</div>
+
+<div class="function-new_post export reads-draft-Draft prop-problem-text returns-Html">
+  <div class="return-[editor("New post", "/posts", draft, problem)]"></div>
+</div>
+
+<div class="function-edit_post export prop-id-i64 reads-draft-Draft prop-problem-text returns-Html">
+  <div class="return-[editor("Edit post", &`/posts/${id}`, draft, problem)]"></div>
+</div>
+
+The same form writes a new post and changes an old one. Only the address it goes to is different.
+<div class="function-editor prop-heading-text prop-address-text reads-draft-Draft prop-problem-text returns-Html">
+  <div class="html-content">
+    <main>
+      <div class="band bricks pink">
+        <h1 class="title">{heading}</h1>
+      </div>
+      <form class="band editor" method="post" action="{address}">
+        <template class="if-[!problem.is_empty()]">
+          <p class="problem" role="alert">{problem}</p>
+        </template>
+        <label for="title">Title</label>
+        <input id="title" name="title" value="{draft.title}" maxlength="100" required>
+        <label for="body">Post</label>
+        <textarea id="body" name="body" rows="12" maxlength="20000" required>{draft.body}</textarea>
+        <p>An empty line starts a new paragraph.</p>
+        <div class="actions">
+          <button class="button">Save</button>
+          <a class="button quiet" href="/">Cancel</a>
+        </div>
+      </form>
+    </main>
+  </div>
+  <div class="return-[layout(heading, content)]"></div>
+</div>
+
+<div class="function-sorry export reads-problem-Problem returns-Html">
+  <div class="html-content">
+    <main>
+      <div class="band bricks orange">
+        <h1>{problem.status}</h1>
+        <p class="lead">{problem.title()}</p>
+      </div>
+      <div class="band">
+        <p>{problem.message}</p>
+        <div class="actions">
+          <a class="button" href="/">Back to the posts</a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="return-[layout(problem.title(), content)]"></div>
+</div>

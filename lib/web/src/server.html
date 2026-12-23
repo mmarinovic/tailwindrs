@@ -1,0 +1,154 @@
+<!-- Threads read the requests and send the answers. Your routes all run on one thread, one at a
+     time, as in Node. That is why a route can simply change a `state`. -->
+
+<div class="import-[std::any::Any]"/>
+<div class="import-[std::io::Read]"/>
+<div class="import-[std::net::{Shutdown, TcpListener, TcpStream}]"/>
+<div class="import-[std::panic::{AssertUnwindSafe, catch_unwind}]"/>
+<div class="import-[std::process::exit]"/>
+<div class="import-[std::sync::Arc]"/>
+<div class="import-[std::sync::atomic::{AtomicUsize, Ordering}]"/>
+<div class="import-[std::sync::mpsc::{Sender, channel}]"/>
+<div class="import-[std::thread]"/>
+<div class="import-[std::time::{Duration, Instant}]"/>
+<div class="import-[crate::{Answer, Problem, Request, Response, explain}]"/>
+<div class="import-[crate::request::{read_body, read_head}]"/>
+
+<div class="const-CROWD-100 type-usize"/>
+
+<div class="object-Visit">
+  <div class="has-request-[Result<Request, Problem>]"/>
+  <div class="has-reply-[Sender<Response>]"/>
+</div>
+
+<div class="function-serve export prop-host-text prop-port-u16 prop-[mut answer]-[impl FnMut(&Request) -> Answer] prop-[mut apology]-[impl FnMut(&Problem) -> Answer] returns-[!]">
+  <div class="const-port-[chosen_port(port)]"/>
+  <div class="const-listener-[TcpListener::bind((host, port)).unwrap_or_else(|error| {
+    eprintln!("Cannot listen on {host}:{port}: {error}");
+    eprintln!("If another program has that port, pick a different one with PORT=1234.");
+    exit(1)
+  })]"/>
+  <div class="const-address-[listener.local_addr().map_or(`${host}:${port}`, |address| address.to_string())]"/>
+  <div class="text-[Listening on http://{address}]"/>
+
+  <div class="const-[(visits, waiting)]-[channel()]"/>
+  <div class="run-[thread::spawn(move || welcome(listener, visits))]"/>
+  <div class="forever">
+    <div class="const-[Ok(visit)]-[waiting.recv() else { exit(1) }]"/>
+    <div class="dark:const-asked-[visit.request.as_ref().map_or(String::new(), |request| `${request.method()} ${request.address()}`)]"/>
+    <div class="const-response-[respond(visit.request, &mut answer, &mut apology)]"/>
+    <div class="dark:text-[{response.status} {asked}]"/>
+    A visitor who left early is not waiting for this any more, and that is fine.
+    <div class="const-_-[visit.reply.send(response)]"/>
+  </div>
+</div>
+
+PORT in the environment wins, so one program can run in two places.
+<div class="function-chosen_port prop-port-u16 returns-u16">
+  <div class="const-[Ok(wish)]-[std::env::var("PORT") else { return port }]"/>
+  <div class="return-[wish.parse().unwrap_or_else(|_| {
+    eprintln!("PORT should be a number up to 65535, but it is \"{wish}\".");
+    exit(1)
+  })]"/>
+</div>
+
+<div class="function-respond prop-request-[Result<Request, Problem>] changes-answer-[impl FnMut(&Request) -> Answer] changes-apology-[impl FnMut(&Problem) -> Answer] returns-Response">
+  <div class="const-problem-[match request.and_then(|request| careful(|| answer(&request))) {
+    Ok(response) => return response,
+    Err(problem) => problem,
+  }]"/>
+  <div class="if-[let Some(cause) = &problem.cause]">
+    <div class="warn-[{problem.status}: {cause}]"/>
+  </div>
+  <div class="state-response-[careful(|| apology(&problem)).or_else(|_| explain(&problem)).unwrap_or_else(|_| "Something went wrong.".into())]"/>
+  <div class="set-response.status-[problem.status]"/>
+  <div class="if-[let Some(allow) = problem.allow]">
+    <div class="run-[response.headers.push(("Allow", allow))]"/>
+  </div>
+  <div class="return-response"/>
+</div>
+
+A panic in a route is a page that says sorry, not the end of the server.
+<div class="function-careful prop-work-[impl FnOnce() -> Answer] returns-Answer">
+  <div class="return-[catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| Err(Problem { cause: Some(words_of(&*panic)), ..Problem::new(500, "Something went wrong on our side. Please try again.") }))]"/>
+</div>
+
+<div class="function-words_of reads-panic-[(dyn Any + Send)] returns-text">
+  <div class="return-[panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|words| words.to_string())).unwrap_or_default()]"/>
+</div>
+
+<!-- One thread for each visitor, up to a crowd. The rest have to come back later. -->
+
+<div class="function-welcome prop-listener-TcpListener prop-visits-[Sender<Visit>]">
+  <div class="const-inside-[Arc::new(AtomicUsize::new(0))]"/>
+  <div class="each-stream-[listener.incoming()]">
+    <div class="const-[Ok(stream)]-[stream else {
+      thread::sleep(Duration::from_millis(50));
+      continue
+    }]"/>
+    <div class="if-[inside.load(Ordering::SeqCst) < CROWD]">
+      <div class="const-seat-[Seat::take(&inside)]"/>
+      <div class="const-visits-[visits.clone()]"/>
+      If there is no thread to be had, the visitor and the seat are both let go.
+      <div class="const-_-[thread::Builder::new().spawn(move || {
+        let _seat = seat;
+        talk(stream, visits)
+      })]"/>
+    </div>
+  </div>
+</div>
+
+<div class="object-Seat">
+  <div class="has-room-[Arc<AtomicUsize>]"/>
+</div>
+
+<div class="methods-Seat">
+  <div class="function-take reads-room-[Arc<AtomicUsize>] returns-Self">
+    <div class="run-[room.fetch_add(1, Ordering::SeqCst)]"/>
+    <div class="return-[Self { room: room.clone() }]"/>
+  </div>
+</div>
+
+<div class="methods-[Drop for Seat]">
+  <div class="function-drop changes-this">
+    <div class="run-[this.room.fetch_sub(1, Ordering::SeqCst)]"/>
+  </div>
+</div>
+
+<div class="function-talk prop-[mut stream]-TcpStream prop-visits-[Sender<Visit>] returns-[Option<()>]">
+  <div class="const-patience-[Some(Duration::from_secs(10))]"/>
+  <div class="run-[stream.set_read_timeout(patience).ok()?]"/>
+  <div class="run-[stream.set_write_timeout(patience).ok()?]"/>
+
+  <div class="const-request-[receive(&mut stream).transpose()?]"/>
+  <div class="const-with_body-[!request.as_ref().is_ok_and(Request::only_head)]"/>
+  <div class="const-refused-[request.is_err()]"/>
+  <div class="const-[(reply, answer)]-[channel()]"/>
+  <div class="run-[visits.send(Visit { request, reply }).ok()?]"/>
+  <div class="run-[answer.recv().ok()?.send(&mut stream, with_body).ok()?]"/>
+  <div class="run-[stream.shutdown(Shutdown::Write).ok()?]"/>
+  <div class="if-refused">
+    <div class="run-[let_them_finish(stream)]"/>
+  </div>
+  <div class="return-[Some(())]"/>
+</div>
+
+<div class="function-receive changes-stream-TcpStream returns-[Result<Option<Request>, Problem>]">
+  <div class="const-[Some((mut request, rest))]-[read_head(stream)? else { return Ok(None) }]"/>
+  <div class="if-[request.header("expect").is_some()]">
+    <div class="const-_-[std::io::Write::write_all(stream, b"HTTP/1.1 100 Continue\r\n\r\n")]"/>
+  </div>
+  <div class="run-[read_body(stream, &mut request, rest)?]"/>
+  <div class="if-[request.method() !== "GET" && request.is_from_elsewhere()]">
+    <div class="return-[Err(Problem::new(403, "That form was on another website, so we did not do what it asked."))]"/>
+  </div>
+  <div class="return-[Ok(Some(request))]"/>
+</div>
+
+A browser that is still sending does not listen yet. Hanging up on it would lose the page that says why.
+<div class="function-let_them_finish prop-[mut stream]-TcpStream">
+  <div class="const-since-[Instant::now()]"/>
+  <div class="const-_-[stream.set_read_timeout(Some(Duration::from_secs(1)))]"/>
+  <div class="state-bin-[[0; 8192]]"/>
+  <div class="while-[since.elapsed() < Duration::from_secs(5) && matches!(stream.read(&mut bin), Ok(1..))]"/>
+</div>

@@ -39,6 +39,7 @@ export async function POST(request: Request) {
   let compiled: ReturnType<typeof compile>
   try {
     compiled = compile(source)
+    if (compiled.web) throw new CompileError(`\`${compiled.web.name}\` needs the web library, which the playground does not have`, compiled.web.offset, compiled.web.length, 'servers run on your own computer; see the web server part of the syntax guide')
   } catch (error) {
     if (error instanceof CompileError) {
       return reply({ ok: false, phase: 'tailwindrs', stdout: '', stderr: formatError(error, source, 'main.html'), exit: 'tailwindrs exited with status 1' })

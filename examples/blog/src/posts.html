@@ -1,0 +1,114 @@
+<!-- The posts, and the SQLite file they live in. -->
+
+<div class="import-[rusqlite::{Connection, OptionalExtension, Row, params}]"></div>
+<div class="import-[web::{Problem, not_found}]"></div>
+<div class="import-[crate::samples::SAMPLES]"></div>
+
+<div class="object-Post export">
+  <div class="has-id-i64 export"></div>
+  <div class="has-title-text export"></div>
+  <div class="has-body-text export"></div>
+  <div class="has-written-text export"></div>
+</div>
+
+<div class="methods-Post">
+  <div class="function-from_row reads-row-Row returns-[rusqlite::Result<Self>]">
+    <div class="return-[Ok(Self { id: row.get(0)?, title: row.get(1)?, body: row.get(2)?, written: row.get(3)? })]"></div>
+  </div>
+
+  The start of the post, for the list.
+  <div class="function-teaser export reads-this returns-text">
+    <div class="const-first-[this.body.lines().next().unwrap_or("")]"></div>
+    <div class="const-short-[first.chars().take(140).collect()] type-text"></div>
+    <div class="return-[if short.length < first.length { `${short}…` } else { short }]"></div>
+  </div>
+</div>
+
+What somebody typed into the form. It may not be a good post yet.
+<div class="object-Draft export can-default">
+  <div class="has-title-text export"></div>
+  <div class="has-body-text export"></div>
+</div>
+
+<div class="methods-Draft">
+  Browsers end their lines with \r\n. We keep the \n.
+  <div class="function-new export prop-title-text prop-body-text returns-Self">
+    <div class="return-[Self { title: title.trim().to_string(), body: body.replace("\r\n", "\n").trim().to_string() }]"></div>
+  </div>
+
+  <div class="function-problem export reads-this returns-[Option<&'static str>]">
+    <div class="if-[this.title.is_empty()]">
+      <div class="return-[Some("A post needs a title.")]"></div>
+    </div>
+    <div class="if-[this.title.chars().count() > 100]">
+      <div class="return-[Some("That title is too long. The limit is 100 characters.")]"></div>
+    </div>
+    <div class="if-[this.body.is_empty()]">
+      <div class="return-[Some("The post is empty. Write something first.")]"></div>
+    </div>
+    <div class="if-[this.body.chars().count() > 20_000]">
+      <div class="return-[Some("That post is too long. The limit is 20,000 characters.")]"></div>
+    </div>
+    <div class="return-None"></div>
+  </div>
+</div>
+
+Every value goes to SQLite as a ?1, never inside the SQL.
+<div class="object-Posts export">
+  <div class="has-db-Connection"></div>
+</div>
+
+<div class="methods-Posts">
+  A new file gets a table and a few posts to look at. Samples you delete stay deleted.
+  <div class="function-open export prop-path-text returns-[Result<Self, Problem>]">
+    <div class="const-posts-[Self { db: Connection::open(path)? }]"></div>
+    <div class="const-version-[posts.db.query_row("PRAGMA user_version", [], |row| row.get(0))?] type-number"></div>
+    <div class="if-[version === 0]">
+      <div class="run-[posts.db.execute_batch("
+        BEGIN;
+        CREATE TABLE posts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL,
+          written TEXT NOT NULL DEFAULT (date('now'))
+        );
+        PRAGMA user_version = 1;
+      ")?]"></div>
+      <div class="each-[(title, body)]-[SAMPLES]">
+        <div class="run-[posts.create(&Draft::new(title, body))?]"></div>
+      </div>
+      <div class="run-[posts.db.execute_batch("COMMIT")?]"></div>
+    </div>
+    <div class="return-[Ok(posts)]"></div>
+  </div>
+
+  <div class="function-all export reads-this returns-[Result<Vec<Post>, Problem>]">
+    <div class="state-query-[this.db.prepare("SELECT id, title, body, written FROM posts ORDER BY id DESC")?]"></div>
+    <div class="const-posts-[query.query_map([], Post::from_row)?.collect::<Result<_, _>>()?]"></div>
+    <div class="return-[Ok(posts)]"></div>
+  </div>
+
+  <div class="function-find export reads-this prop-id-i64 returns-[Result<Post, Problem>]">
+    <div class="const-post-[this.db.query_row("SELECT id, title, body, written FROM posts WHERE id = ?1", [id], Post::from_row)]"></div>
+    <div class="return-[post.optional()?.ok_or_else(no_post)]"></div>
+  </div>
+
+  <div class="function-create export reads-this reads-draft-Draft returns-[Result<i64, Problem>]">
+    <div class="run-[this.db.execute("INSERT INTO posts (title, body) VALUES (?1, ?2)", params![draft.title, draft.body])?]"></div>
+    <div class="return-[Ok(this.db.last_insert_rowid())]"></div>
+  </div>
+
+  <div class="function-update export reads-this prop-id-i64 reads-draft-Draft returns-[Result<(), Problem>]">
+    <div class="const-changed-[this.db.execute("UPDATE posts SET title = ?2, body = ?3 WHERE id = ?1", params![id, draft.title, draft.body])?]"></div>
+    <div class="return-[if changed === 0 { Err(no_post()) } else { Ok(()) }]"></div>
+  </div>
+
+  <div class="function-delete export reads-this prop-id-i64 returns-[Result<(), Problem>]">
+    <div class="const-deleted-[this.db.execute("DELETE FROM posts WHERE id = ?1", [id])?]"></div>
+    <div class="return-[if deleted === 0 { Err(no_post()) } else { Ok(()) }]"></div>
+  </div>
+</div>
+
+<div class="function-no_post returns-Problem">
+  <div class="return-[not_found("There is no post here. Somebody may have deleted it.")]"></div>
+</div>

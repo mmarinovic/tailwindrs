@@ -36,11 +36,13 @@ A project is a directory with a `tailwind.config.html` and a `src` directory. Ev
 | `dep-{crate}-[version]` | A dependency. Repeatable. |
 | `dep-{crate}-[../path]` | A dependency on another folder. If it is a TailwindRS project, it is compiled first. |
 | `dep-{crate}-[…]-bare` | The same, with `default-features = false`. |
+| `dep-{crate}-[…]-with-[a, b]` | The same, with these features of the crate. Goes after `-bare` if you use both. |
+| `dep-web-[tailwindrs]` | The [web library](#web-servers), which comes with TailwindRS. |
 | `feature-{name}` | A Cargo feature, on by default. Repeatable. |
 | `target-[triple]` | Always build for this target. `run` and `test` refuse, because your computer is a different one. |
 | `flag-[flag]` | A flag for `rustc`. Repeatable. |
 
-The generated crate is in `target/tailwindrs` inside the project. `--wasm` builds the library for `wasm32-unknown-unknown`, which needs `rustup target add wasm32-unknown-unknown`. A project with a `target` needs that target installed the same way.
+The generated crate is in `target/tailwindrs` inside the project. Files in `src` that are not HTML, such as stylesheets and images, are copied next to the Rust, so `include_str!("style.css")` finds them. `--wasm` builds the library for `wasm32-unknown-unknown`, which needs `rustup target add wasm32-unknown-unknown`. A project with a `target` needs that target installed the same way.
 
 ## The language
 
@@ -65,6 +67,8 @@ fn gcd(a: u64, b: u64) -> u64 {
     return gcd(b, a % b);
 }
 ```
+
+The one exception is the inside of an `html` element, which is a [real page](#pages).
 
 Three more rules:
 
@@ -180,6 +184,13 @@ The top level holds items: `app`, `function`, `test`, `import`, `const`, `global
 | `methods-{Name}` | `impl Name { … }` | yes | Children are function and const. Also methods-[Interface for Name]. |
 | `interface-{Name}` | `trait Name { … }` | yes | A function without children is a signature. |
 | `can-{ability}` | `#[derive(…)]` |  | Goes with object and options: copy, clone, compare, print, default, or a Rust name. |
+| `server` | `web::serve(…);` | yes | Answers browsers. Children are get, post and catch. Needs a [project](#web-servers). |
+| `port-{number}` | `3000` |  | Goes with server. Required. |
+| `host-[address]` | `"127.0.0.1"` |  | Goes with server. Without it, only your own computer can connect. |
+| `get-[/path/:name]` | `("GET", ["path", name]) => { … }` | yes | Child of server. Shows something. |
+| `post-[/path]` | `("POST", ["path"]) => { … }` | yes | Child of server. Changes something. |
+| `catch-{problem}` | `\|problem\| { … }` | yes | Child of server. The page for everything that goes wrong. |
+| `html`, `html-{name}` | `return html; let name = html;` | yes | Its children are a real page. |
 | `import-[path]` | `use path;` |  | Top level only. |
 | `module-{name}` | `mod name;` | yes | Another file. With children, an inline module. |
 | `export` | `pub` |  | Lets other files use it. |
@@ -201,6 +212,112 @@ Modifiers sit on the same element as their statement:
 ```rust
 let mut buffer: Vec<u8> = Vec::new();
 ```
+
+## Web servers
+
+A server is a div, and so is every address it answers. Make a project and add the web library to its `tailwind.config.html`:
+
+```html
+<div class="package-guestbook dep-web-[tailwindrs]"></div>
+```
+
+```html
+<div class="app">
+  <div class="state-names-[vec![]] type-[text[]]"></div>
+
+  <div class="server port-3000">
+    <div class="get-[/]">
+      <div class="html">
+        <h1>{names.length} guests</h1>
+        <template class="each-name-[&names]">
+          <p class="guest">{name}</p>
+        </template>
+        <form method="post" action="/guests">
+          <input name="name" required>
+          <button>Sign</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="post-[/guests] prop-name-text">
+      <div class="run-[names.push(name.to_string())]"></div>
+      <div class="return-[web::redirect("/")]"></div>
+    </div>
+  </div>
+</div>
+```
+
+`tailwindrs run guestbook` serves it on http://localhost:3000. `PORT=4000` in the environment picks another port, and `PORT=0` any free one. [`examples/blog`](../examples/blog) is a complete application, with a database.
+
+### Routes and props
+
+`get` shows something and `post` changes something. `catch` is explained below. The server tries its routes from top to bottom, so `/posts/new` goes above `/posts/:id`. The compiler tells you when a route can never be reached.
+
+A route takes props like a function does:
+
+- A prop named in the path comes from the path. Every `:name` needs one. If it does not fit the type, the visitor gets a 404.
+- Any other prop is a field of the form in a `post`, or of the query (`?q=rust`) in a `get`. If it is missing or does not fit, the visitor gets a 400.
+
+Props can be `text`, `number`, `decimal`, `boolean`, `i64`, `u32`, `u64` and `usize`. A `boolean` is a checkbox. With a `?`, as in `prop-page-[number?]`, a field may be missing or empty.
+
+A route has to answer, with `html` or `return`:
+
+| You return | The browser gets |
+|---|---|
+| a page | HTML |
+| text | Plain text |
+| `web::redirect("/")` | Another page, with status 303. Use it after every `post`, so a reload does not send the form again. |
+| `web::file("style.css", include_str!("style.css"))` | A file. The name decides its type. |
+| `page.status(422)` | A page with another status. |
+| `web::Response::new("application/json", json)` | Anything else. `.header(name, value)` adds a header. |
+
+The variable `request` is there when props are not enough: `request.header("user-agent")`, `request.address()`, `request.body()`.
+
+### Pages
+
+Outside `html`, a div is code. Inside `html`, everything is a real page: the tags are tags, the classes are CSS, and all attributes are kept. Two things are not HTML:
+
+- **Braces show a value**, in text and in attributes: `<a href="/posts/{post.id}">{post.title}</a>`. Write `{{` for a brace. Formats work too, as in `{price:.2}`.
+- **A `<template>` is code.** Its class is TailwindRS, and the tag itself is not in the page. It takes `if`, `else-if`, `else`, `each`, `repeat`, `while`, `switch`, `case`, `default`, `const` and `group`.
+
+`html` returns the page. `html-content` puts it in a value called `content` instead. A function that `returns-Html` is a component, and a page shown inside another page stays HTML:
+
+```html
+<div class="function-layout prop-title-text prop-content-Html returns-Html">
+  <div class="html">
+    <!doctype html>
+    <title>{title}</title>
+    <main>{content}</main>
+  </div>
+</div>
+```
+
+Values are always escaped, unless they are `Html` already. A few places need more than escaping:
+
+- An `href`, `src` or `action` that starts with a value only accepts relative addresses, `http`, `https`, `mailto` and `tel`. Anything else, like `javascript:`, becomes `#`.
+- `onclick` and the other `on…` attributes cannot hold a value.
+- `<script>` and `<style>` cannot have content. Put it in a file.
+- A yes-or-no attribute takes a boolean: `<input type="checkbox" checked="{post.pinned}">`.
+
+### When something goes wrong
+
+`?` ends the route and shows an error page. On something from Rust that failed, such as a database, the visitor sees a plain apology with status 500 and the reason goes to the terminal. To say something yourself, return `Err(web::not_found("…"))`, `Err(web::bad_request("…"))` or `Err(web::Problem::new(409, "…"))` from a function that `returns-[Result<Post, Problem>]`, and use `?` on it in the route.
+
+`catch-problem` makes the page, with `problem.status`, `problem.title()` and `problem.message`. A route that panics is a 500 too, and the server carries on.
+
+### What the server does
+
+It is a small HTTP/1.1 server, [written in TailwindRS](../lib/web/src) on top of Rust's standard library.
+
+- Routes run one at a time on one thread, as in Node, so a route can change a `state`. Threads take care of slow visitors, but a slow route makes everybody wait.
+- It listens on `127.0.0.1`, which is your own computer only. `host-[0.0.0.0]` lets others in.
+- A `post` from a form on another website is refused with a 403. Behind a proxy, keep the `Host` header as it was.
+- An address with headers can be 16 KiB, a form 1 MiB, a request can take 20 seconds, and 100 visitors can be inside at once.
+- Debug builds write every request to the terminal.
+
+**There is no login.** Everybody who can reach the server can use every route, and in the blog that includes deleting. There are also no sessions, cookies, file uploads, HTTPS, WebSockets, or methods other than `get` and `post`. Each answer closes its connection. Before you put one on the internet, add a login and put a proxy with HTTPS in front.
+
+All routes of a server are in one file. Keep them short, and call functions from other files.
 
 ## Variants
 
@@ -307,9 +424,11 @@ document ──▶ HTML parser ──▶ class tokenizer ──▶ utility parse
 | [`src/lib/scan.ts`](../src/lib/scan.ts) | Finds the end of a bracketed value, skipping Rust string and char literals. |
 | [`src/lib/classes.ts`](../src/lib/classes.ts) | Splits a class into tokens, a token into variants, `!` and a utility, and a utility into values. Suggests corrections for typos. |
 | [`src/lib/values.ts`](../src/lib/values.ts) | Translates types, expressions and text with braces to Rust. |
+| [`src/lib/page.ts`](../src/lib/page.ts) | Splits the page inside an `html` into HTML, values and code, and reads the paths of routes. |
 | [`src/lib/compile.ts`](../src/lib/compile.ts) | Checks structure, maps utilities and variants to Rust, and records which source line produced each Rust line. Also rewrites rustc diagnostics. |
 | [`src/lib/errors.ts`](../src/lib/errors.ts) | The `CompileError` type and the rustc-style formatter. |
 | [`bin/tailwindrs.ts`](../bin/tailwindrs.ts) | The CLI. |
+| [`lib/web`](../lib/web) | The web library, in TailwindRS. |
 | [`src/app`](../src/app) | The website, the specification and the run endpoint. Next.js. |
 | [`src/content`](../src/content) | The lessons of the syntax guide. A test compiles and runs every one. |
 | [`src/demos`](../src/demos) | Runs DIVGEON and TailwindOS in the page. Their binaries are in `public/demos`. |
@@ -326,7 +445,7 @@ bun run build      # the site
 bun run demos      # rebuild the binaries in public/demos
 ```
 
-The example tests need `rustc` on your path and are skipped without it. The TailwindOS test boots the kernel in an emulator and also needs `rustup target add i686-unknown-linux-gnu`. `bun run demos` needs that target and `wasm32-unknown-unknown`.
+The example tests need `rustc` on your path and are skipped without it. The blog test starts the real blog on a free port. The first time, Cargo downloads and compiles SQLite for it, which needs a C compiler. The TailwindOS test boots the kernel in an emulator and also needs `rustup target add i686-unknown-linux-gnu`. `bun run demos` needs that target and `wasm32-unknown-unknown`.
 
 ## Limitations
 

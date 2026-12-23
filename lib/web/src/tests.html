@@ -1,0 +1,123 @@
+<div class="import-[crate::{Field, Html, Problem, Request, Response, file, redirect}]"/>
+<div class="import-[crate::request::{read_body, read_head}]"/>
+
+<div class="function-read prop-text-text returns-[Result<Option<Request>, Problem>]">
+  <div class="state-input-[text.as_bytes()]"/>
+  <div class="const-[Some((mut request, rest))]-[read_head(&mut input)? else { return Ok(None) }]"/>
+  <div class="run-[read_body(&mut input, &mut request, rest)?]"/>
+  <div class="return-[Ok(Some(request))]"/>
+</div>
+
+<div class="function-request prop-text-text returns-Request">
+  <div class="return-[read(text).unwrap().unwrap()]"/>
+</div>
+
+<div class="function-refusal prop-text-text returns-u16">
+  <div class="return-[read(text).unwrap_err().status]"/>
+</div>
+
+<div class="function-form prop-body-text prop-headers-text returns-Request">
+  <div class="return-[request(&`POST /posts HTTP/1.1\r\nHost: localhost:3000\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: ${body.length}\r\n${headers}\r\n${body}`)]"/>
+</div>
+
+<div class="function-sent prop-response-Response returns-text">
+  <div class="state-out-[Vec::new()] type-[u8[]]"/>
+  <div class="run-[response.send(&mut out, true).unwrap()]"/>
+  <div class="return-[String::from_utf8(out).unwrap()]"/>
+</div>
+
+<div class="test-text_is_escaped">
+  <div class="state-page-[Html::new()]"/>
+  <div class="run-[page.raw("<p>")]"/>
+  <div class="run-[page.show(&"<script>alert('hi' & \"bye\")</script>")]"/>
+  <div class="run-[assert_eq!(page.as_str(), "<p>&amp;lt;script&amp;gt;alert(&amp;#39;hi&amp;#39; &amp;amp; &amp;quot;bye&amp;quot;)&amp;lt;/script&amp;gt;")]"/>
+</div>
+
+<div class="test-html_inside_html_stays_html">
+  <div class="state-inner-[Html::new()]"/>
+  <div class="run-[inner.raw("<b>")]"/>
+  <div class="state-page-[Html::new()]"/>
+  <div class="run-[page.show(&inner)]"/>
+  <div class="run-[page.show(&&inner)]"/>
+  <div class="run-[assert_eq!(page.as_str(), "<b><b>")]"/>
+</div>
+
+<div class="test-addresses_that_run_code_are_dropped">
+  <div class="each-bad-[["javascript:alert(1)", " JavaScript:alert(1)", "java\tscript:alert(1)", "data:text/html,x", "vbscript:x"]]">
+    <div class="state-page-[Html::new()]"/>
+    <div class="run-[page.link(&bad)]"/>
+    <div class="run-[assert_eq!(page.as_str(), "#")]"/>
+  </div>
+  <div class="each-good-[["/posts/1", "https://example.com/a:b", "mailto:hi@example.com", "posts/a:b", "?q=a:b"]]">
+    <div class="state-page-[Html::new()]"/>
+    <div class="run-[page.link(&good)]"/>
+    <div class="run-[assert_eq!(page.as_str(), good)]"/>
+  </div>
+</div>
+
+<div class="test-paths_and_queries_are_decoded">
+  <div class="const-asked-[request("GET /tags/caf%C3%A9%2Fbar/?q=a+b%26c&empty HTTP/1.1\r\n\r\n")]"/>
+  <div class="run-[assert_eq!(asked.segments(), ["tags", "café/bar"])]"/>
+  <div class="run-[assert_eq!(asked.value("q"), Some("a b&c"))]"/>
+  <div class="run-[assert_eq!(asked.value("empty"), Some(""))]"/>
+  <div class="run-[assert!(request("GET / HTTP/1.1\r\n\r\n").segments().is_empty())]"/>
+  <div class="run-[assert_eq!(request("GET /100%/%zz/%+1 HTTP/1.1\r\n\r\n").segments(), ["100%", "%zz", "%+1"])]"/>
+</div>
+
+<div class="test-forms_become_props">
+  <div class="const-posted-[form("title=Hi+there&count=3&pinned=on&note=", "")]"/>
+  <div class="run-[assert_eq!(String::from_request(&posted, "title").unwrap(), "Hi there")]"/>
+  <div class="run-[assert_eq!(i32::from_request(&posted, "count").unwrap(), 3)]"/>
+  <div class="run-[assert!(bool::from_request(&posted, "pinned").unwrap())]"/>
+  <div class="run-[assert!(!bool::from_request(&posted, "hidden").unwrap())]"/>
+  <div class="run-[assert_eq!(<Option<i32>>::from_request(&posted, "note").unwrap(), None)]"/>
+  <div class="run-[assert_eq!(<Option<i32>>::from_request(&posted, "count").unwrap(), Some(3))]"/>
+  <div class="run-[assert_eq!(<Option<i32>>::from_request(&posted, "title").unwrap_err().status, 400)]"/>
+  <div class="run-[assert_eq!(i32::from_request(&posted, "title").unwrap_err().status, 400)]"/>
+  <div class="run-[assert_eq!(String::from_request(&posted, "body").unwrap_err().status, 400)]"/>
+  <div class="run-[assert_eq!(i32::from_path("abc").unwrap_err().status, 404)]"/>
+</div>
+
+<div class="test-a_post_ignores_the_query">
+  <div class="const-posted-[request("POST /?title=sneaky HTTP/1.1\r\n\r\n")]"/>
+  <div class="run-[assert_eq!(posted.value("title"), None)]"/>
+</div>
+
+<div class="test-bad_requests_are_refused">
+  <div class="run-[assert!(read("").unwrap().is_none())]"/>
+  <div class="run-[assert_eq!(refusal("GET / HT"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("hello\r\n\r\n"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("GET http://example.com/ HTTP/1.1\r\n\r\n"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("GET / HTTP/1.1\r\nno colon\r\n\r\n"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("GET / HTTP/1.1\r\nHost : x\r\n\r\n"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("GET /%FF HTTP/1.1\r\n\r\n"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("POST / HTTP/1.1\r\nContent-Length: +1\r\n\r\nx"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("POST / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nxx"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("POST / HTTP/1.1\r\nContent-Length: 9\r\n\r\nshort"), 400)]"/>
+  <div class="run-[assert_eq!(refusal("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"), 411)]"/>
+  <div class="run-[assert_eq!(refusal("POST / HTTP/1.1\r\nContent-Length: 1048577\r\n\r\n"), 413)]"/>
+  <div class="run-[assert_eq!(refusal("POST / HTTP/1.1\r\nContent-Length: 99999999999999999999999\r\n\r\n"), 413)]"/>
+  <div class="run-[assert_eq!(refusal("POST / HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=x\r\n\r\n"), 415)]"/>
+  <div class="run-[assert_eq!(refusal(&`GET /${"a".repeat(20_000)} HTTP/1.1\r\n\r\n`), 431)]"/>
+</div>
+
+<div class="test-forms_from_other_websites_are_noticed">
+  <div class="run-[assert!(!form("", "").is_from_elsewhere())]"/>
+  <div class="run-[assert!(!form("", "Sec-Fetch-Site: same-origin\r\n").is_from_elsewhere())]"/>
+  <div class="run-[assert!(form("", "Sec-Fetch-Site: cross-site\r\n").is_from_elsewhere())]"/>
+  <div class="run-[assert!(form("", "Sec-Fetch-Site: same-site\r\n").is_from_elsewhere())]"/>
+  <div class="run-[assert!(!form("", "Origin: http://localhost:3000\r\n").is_from_elsewhere())]"/>
+  <div class="run-[assert!(form("", "Origin: http://example.com\r\n").is_from_elsewhere())]"/>
+  <div class="run-[assert!(form("", "Origin: null\r\n").is_from_elsewhere())]"/>
+</div>
+
+<div class="test-a_header_is_one_line">
+  <div class="run-[assert!(sent(redirect("/a b\r\nSet-Cookie: x")).contains("Location: /a%20b%0D%0ASet-Cookie:%20x\r\n"))]"/>
+  <div class="run-[assert!(sent(Response::from("hi").header("X-Note", "a\r\nb")).contains("X-Note: a  b\r\n"))]"/>
+</div>
+
+<div class="test-files_know_their_type">
+  <div class="const-answer-[sent(file("a/style.css", "p{}"))]"/>
+  <div class="run-[assert!(answer.starts_with("HTTP/1.1 200 OK\r\nContent-Type: text/css; charset=utf-8\r\nContent-Length: 3\r\n"))]"/>
+  <div class="run-[assert!(answer.ends_with("\r\n\r\np{}"))]"/>
+</div>
