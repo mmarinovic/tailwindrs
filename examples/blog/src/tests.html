@@ -1,0 +1,40 @@
+<div class="import-[crate::posts::{Draft, Posts}]"></div>
+<div class="import-[crate::views]"></div>
+
+<div class="function-memory returns-Posts">
+  <div class="return-[Posts::open(":memory:").unwrap()]"></div>
+</div>
+
+<div class="test-a_post_can_be_written_changed_and_deleted">
+  <div class="const-posts-[memory()]"></div>
+  <div class="const-id-[posts.create(&Draft::new(" Hi ", "one\r\ntwo")).unwrap()]"></div>
+  <div class="const-post-[posts.find(id).unwrap()]"></div>
+  <div class="run-[assert_eq!((post.title.as_str(), post.body.as_str()), ("Hi", "one\ntwo"))]"></div>
+  <div class="run-[posts.update(id, &Draft::new("Hello", "three")).unwrap()]"></div>
+  <div class="run-[assert_eq!(posts.find(id).unwrap().title, "Hello")]"></div>
+  <div class="run-[posts.delete(id).unwrap()]"></div>
+  <div class="run-[assert_eq!(posts.find(id).err().unwrap().status, 404)]"></div>
+  <div class="run-[assert_eq!(posts.delete(id).unwrap_err().status, 404)]"></div>
+</div>
+
+<div class="test-sql_in_a_title_is_only_a_title">
+  <div class="const-posts-[memory()]"></div>
+  <div class="const-before-[posts.all().unwrap().length]"></div>
+  <div class="const-title-["'); DROP TABLE posts; --"]"></div>
+  <div class="const-id-[posts.create(&Draft::new(title, "x")).unwrap()]"></div>
+  <div class="run-[assert_eq!(posts.find(id).unwrap().title, title)]"></div>
+  <div class="run-[assert_eq!(posts.all().unwrap().length, before + 1)]"></div>
+</div>
+
+<div class="test-drafts_have_limits">
+  <div class="run-[assert!(Draft::new("Hi", "there").problem().is_none())]"></div>
+  <div class="run-[assert!(Draft::new("  ", "there").problem().is_some())]"></div>
+  <div class="run-[assert!(Draft::new("Hi", "\r\n").problem().is_some())]"></div>
+  <div class="run-[assert!(Draft::new(&"é".repeat(100), "there").problem().is_none())]"></div>
+  <div class="run-[assert!(Draft::new(&"é".repeat(101), "there").problem().is_some())]"></div>
+  <div class="run-[assert!(Draft::new("Hi", &"a".repeat(20_001)).problem().is_some())]"></div>
+</div>
+
+<div class="test-an_empty_blog_says_so">
+  <div class="run-[assert!(views::home(&[]).as_str().contains("Nothing here yet"))]"></div>
+</div>

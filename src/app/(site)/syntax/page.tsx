@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { compile } from '@/lib'
 import { Code } from '@/components/code'
 import { programHash } from '@/components/share'
-import { files, lessons } from '@/content/guide'
-import { pageMetadata } from '@/content/site'
+import { files, lessons, serverProject } from '@/content/guide'
+import { github, pageMetadata } from '@/content/site'
 import { expressionWords, typeWords } from '@/content/words'
 
 export const metadata = pageMetadata({
@@ -58,6 +58,7 @@ export default function Syntax() {
               ))}
               <a href="#words">Types and expressions</a>
               <a href="#files">Files and tests</a>
+              <a href="#server">Web servers</a>
             </nav>
             <div>
               {lessons.map((lesson) => (
@@ -101,6 +102,21 @@ export default function Syntax() {
                 <div className="one">
                   <Code code={files} lang="html" label="A project with two files" />
                 </div>
+              </section>
+              <section id="server" className="lesson">
+                <h2>Web servers</h2>
+                <Prose text="A `server` answers browsers. Each `get` is a page, and each `post` is a form that somebody sent. A `:name` in the address arrives as a prop, and so do the fields of a form." />
+                <Prose text="Inside `html` everything is a real page: the tags are tags and the classes are CSS. Braces show a value, always escaped, and a `<template>` holds code. Add `dep-web-[tailwindrs]` to your `tailwind.config.html` and run it." />
+                <div className="one">
+                  <Code code={serverProject} lang="html" label="A web server" />
+                </div>
+                <p>
+                  The{' '}
+                  <a href={`${github}/tree/main/examples/blog`} target="_blank" rel="noopener noreferrer">
+                    blog example
+                  </a>{' '}
+                  is a whole application, with forms and a database.
+                </p>
                 <p>
                   The <Link href="/docs">docs</Link> list every class, including the ones for WebAssembly and operating systems.
                 </p>

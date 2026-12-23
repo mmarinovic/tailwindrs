@@ -1,0 +1,73 @@
+<!-- A blog. Every address it answers is in this file. -->
+
+<div class="module-posts"></div>
+<div class="module-samples"></div>
+<div class="module-views"></div>
+<div class="test:module-tests"></div>
+
+<div class="import-[posts::{Draft, Posts}]"></div>
+<div class="import-[web::{file, redirect}]"></div>
+
+<div class="app">
+  <div class="const-path-[std::env::args().nth(1).unwrap_or(`blog.db`)]"></div>
+  <div class="const-posts-[Posts::open(&path).expect("the blog needs its database")]"></div>
+  <div class="text-[Posts are kept in {path}]"></div>
+
+  <div class="server port-3000">
+    <div class="get-[/]">
+      <div class="return-[views::home(&posts.all()?)]"></div>
+    </div>
+
+    <div class="get-[/posts/new]">
+      <div class="return-[views::new_post(&Draft::default(), "")]"></div>
+    </div>
+
+    The ? shows an error page when there is no such post.
+    <div class="get-[/posts/:id] prop-id-i64">
+      <div class="return-[views::post(&posts.find(id)?)]"></div>
+    </div>
+
+    <div class="get-[/posts/:id/edit] prop-id-i64">
+      <div class="const-post-[posts.find(id)?]"></div>
+      <div class="return-[views::edit_post(id, &Draft::new(&post.title, &post.body), "")]"></div>
+    </div>
+
+    Only a post changes anything. The props that are not in the address are the fields of the form.
+    <div class="post-[/posts] prop-title-text prop-body-text">
+      <div class="const-draft-[Draft::new(title, body)]"></div>
+      <div class="if-[let Some(problem) = draft.problem()]">
+        <div class="return-[views::new_post(&draft, problem).status(422)]"></div>
+      </div>
+      <div class="const-id-[posts.create(&draft)?]"></div>
+      <div class="return-[redirect(`/posts/${id}`)]"></div>
+    </div>
+
+    <div class="post-[/posts/:id] prop-id-i64 prop-title-text prop-body-text">
+      <div class="const-draft-[Draft::new(title, body)]"></div>
+      <div class="if-[let Some(problem) = draft.problem()]">
+        <div class="return-[views::edit_post(id, &draft, problem).status(422)]"></div>
+      </div>
+      <div class="run-[posts.update(id, &draft)?]"></div>
+      <div class="return-[redirect(`/posts/${id}`)]"></div>
+    </div>
+
+    <div class="post-[/posts/:id/delete] prop-id-i64">
+      <div class="run-[posts.delete(id)?]"></div>
+      <div class="return-[redirect("/")]"></div>
+    </div>
+
+    <div class="get-[/style.css]">
+      <div class="return-[file("style.css", include_str!("style.css"))]"></div>
+    </div>
+    <div class="get-[/icon.svg]">
+      <div class="return-[file("icon.svg", include_str!("icon.svg"))]"></div>
+    </div>
+    <div class="get-[/jersey-10.woff2]">
+      <div class="return-[file("jersey-10.woff2", include_bytes!("jersey-10.woff2"))]"></div>
+    </div>
+
+    <div class="catch-problem">
+      <div class="return-[views::sorry(problem)]"></div>
+    </div>
+  </div>
+</div>

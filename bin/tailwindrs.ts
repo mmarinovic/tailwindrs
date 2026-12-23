@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { cargoManifest, compile, CompileError, formatError, isPath, readProject, remapDiagnostics } from '../src/lib'
+import { bundled, cargoManifest, compile, CompileError, formatError, isPath, readProject, remapDiagnostics } from '../src/lib'
 
 const configName = 'tailwind.config.html'
+const libraries = join(import.meta.dir, '..', 'lib')
 
 const usage = `tailwindrs: utility classes that compile to Rust
 
@@ -119,7 +120,14 @@ function createProject(name: string) {
 function buildFile(options: Options) {
   const { target } = options
   if (options.command === 'test' || options.wasm) fail(`${options.wasm ? '`--wasm`' : '`test`'} needs a project, a directory with a ${configName}`, 2)
-  const result = orReport(target, (source) => compile(source))
+  const result = orReport(target, (source) => {
+    const compiled = compile(source)
+    if (compiled.web && options.command !== 'emit') {
+      const { name, offset, length } = compiled.web
+      throw new CompileError(`\`${name}\` needs the web library, and a single file has no libraries`, offset, length, `make a project with \`tailwindrs new\`, and add \`dep-web-[${bundled}]\` to its ${configName}`)
+    }
+    return compiled
+  })
   if (options.command === 'emit') {
     process.stdout.write(result.rust)
     return
@@ -149,19 +157,28 @@ function compileProject(root: string) {
   const project = orReport(join(root, configName), readProject)
   const sourceRoot = join(root, 'src')
   if (!existsSync(sourceRoot)) fail(`\`${root}\` has no src directory`)
-  const files = readdirSync(sourceRoot, { recursive: true, encoding: 'utf8' })
+  const hasWeb = project.dependencies.some(({ name }) => name === 'web')
+  const everything = readdirSync(sourceRoot, { recursive: true, encoding: 'utf8' }).toSorted()
+  // Stylesheets, fonts and such go next to the Rust, where `include_str!` and `include_bytes!` find them.
+  const assets = everything.filter((file) => !/\.(?:html|rs)$/.test(file) && statSync(join(sourceRoot, file)).isFile())
+  const files = everything
     .filter((file) => file.endsWith('.html'))
-    .toSorted()
     .map((file) => {
       const source = join(sourceRoot, file)
-      const compiled = orReport(source, (text) => compile(text, { requireMain: file === 'main.html' }))
+      const compiled = orReport(source, (text) => {
+        const result = compile(text, { requireMain: file === 'main.html' })
+        if (result.web && !hasWeb) {
+          throw new CompileError(`\`${result.web.name}\` needs the web library`, result.web.offset, result.web.length, `add \`dep-web-[${bundled}]\` to ${configName}`)
+        }
+        return result
+      })
       return { ...compiled, source, output: `src/${file.replaceAll('\\', '/').replace(/\.html$/, '.rs')}` }
     })
-  return { project, files }
+  return { project, files, assets }
 }
 
 function writeCrate(root: string) {
-  const { project, files } = compileProject(root)
+  const { project, files, assets } = compileProject(root)
   const crate = resolve(root, 'target', 'tailwindrs')
   rmSync(join(crate, 'src'), { recursive: true, force: true })
   for (const file of files) {
@@ -169,10 +186,17 @@ function writeCrate(root: string) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, file.rust)
   }
+  for (const asset of assets) {
+    const path = join(crate, 'src', asset)
+    mkdirSync(dirname(path), { recursive: true })
+    copyFileSync(join(root, 'src', asset), path)
+  }
   const remaps: string[] = []
   const dependencies = project.dependencies.map((dependency) => {
-    if (!isPath(dependency.source)) return dependency
-    const path = resolve(root, dependency.source)
+    const ours = dependency.source === bundled
+    if (!ours && !isPath(dependency.source)) return dependency
+    const path = ours ? join(libraries, dependency.name) : resolve(root, dependency.source)
+    if (ours && !existsSync(path)) fail(`TailwindRS has no \`${dependency.name}\` library; it comes with ${readdirSync(libraries).map((name) => `\`${name}\``).join(', ')}`)
     if (!existsSync(join(path, configName))) return { ...dependency, source: path }
     const inner = writeCrate(path)
     remaps.push(...inner.remaps, `--remap-path-prefix=${inner.crate}=${dependency.name}`)

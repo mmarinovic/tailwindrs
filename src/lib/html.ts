@@ -1,5 +1,11 @@
 import { CompileError } from './errors'
-import { skipBracket } from './scan'
+import { closingBrace, skipBracket } from './scan'
+
+export interface Attribute {
+  name: string
+  value?: string
+  offset: number
+}
 
 export interface ElementNode {
   kind: 'element'
@@ -7,6 +13,7 @@ export interface ElementNode {
   offset: number
   classValue: string
   classOffset: number
+  attributes: Attribute[]
   children: Node[]
 }
 
@@ -18,7 +25,7 @@ export interface TextNode {
 
 export type Node = ElementNode | TextNode
 
-const voidTags = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'wbr', 'area', 'base', 'col', 'embed', 'source', 'track'])
+export const voidTags = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'wbr', 'area', 'base', 'col', 'embed', 'source', 'track'])
 const nameChar = /[A-Za-z0-9_:.-]/
 
 const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
@@ -31,11 +38,38 @@ export function decodeEntities(text: string): string {
   })
 }
 
-function readAttributeValue(source: string, start: number): number {
+// The children of an `html` element are a real page: text and attributes are kept, and braces hold expressions.
+function opensPage(classValue: string): boolean {
+  let names = ''
+  let i = 0
+  while (i < classValue.length) {
+    const end = classValue[i] === '[' ? skipBracket(classValue, i) : -1
+    if (end < 0) names += classValue[i++]
+    else i = end
+  }
+  return /(?:^|\s|[^:]:)html(?:-|\s|$)/.test(names)
+}
+
+function skipBraces(source: string, start: number): number {
+  if (source.startsWith('{{', start)) return start + 2
+  const end = closingBrace(source, start)
+  if (end < 0) throw new CompileError('unclosed `{`', start, 1, 'braces hold an expression; write `{{` for a brace')
+  return end + 1
+}
+
+function readAttributeValue(source: string, start: number, page: boolean): number {
   const quote = source[start]
   let i = start + 1
   while (i < source.length) {
     const c = source[i]
+    if (page && c === '{') {
+      i = skipBraces(source, i)
+      continue
+    }
+    if (page && c === '[') {
+      i++
+      continue
+    }
     if (c === '[') {
       const end = skipBracket(source, i)
       if (end < 0) throw new CompileError('unclosed `[` in attribute value', i, 1, 'every arbitrary value needs its closing `]`')
@@ -49,16 +83,27 @@ function readAttributeValue(source: string, start: number): number {
 }
 
 export function parseHtml(source: string): Node[] {
-  const root: ElementNode = { kind: 'element', tag: '#root', offset: 0, classValue: '', classOffset: 0, children: [] }
+  const root: ElementNode = { kind: 'element', tag: '#root', offset: 0, classValue: '', classOffset: 0, attributes: [], children: [] }
   const stack: ElementNode[] = [root]
+  const pages = new Set<ElementNode>()
   let i = 0
 
   const pushText = (from: number, to: number) => {
-    if (to > from) stack[stack.length - 1].children.push({ kind: 'text', text: decodeEntities(source.slice(from, to)), offset: from })
+    const parent = stack[stack.length - 1]
+    const text = source.slice(from, to)
+    if (to > from) parent.children.push({ kind: 'text', text: pages.has(parent) ? text : decodeEntities(text), offset: from })
+  }
+
+  const nextTag = (from: number, page: boolean): number => {
+    if (!page) return source.indexOf('<', from)
+    let j = from
+    while (j < source.length && source[j] !== '<') j = source[j] === '{' ? skipBraces(source, j) : j + 1
+    return j < source.length ? j : -1
   }
 
   while (i < source.length) {
-    const next = source.indexOf('<', i)
+    const page = pages.has(stack[stack.length - 1])
+    const next = nextTag(i, page)
     if (next < 0) {
       pushText(i, source.length)
       break
@@ -76,6 +121,7 @@ export function parseHtml(source: string): Node[] {
     if (source.startsWith('<!', i)) {
       const end = source.indexOf('>', i)
       if (end < 0) throw new CompileError('unclosed declaration', i, 2)
+      if (page) pushText(i, end + 1)
       i = end + 1
       continue
     }
@@ -102,7 +148,8 @@ export function parseHtml(source: string): Node[] {
 
     let j = i + 1
     while (j < source.length && nameChar.test(source[j])) j++
-    const element: ElementNode = { kind: 'element', tag: source.slice(i + 1, j).toLowerCase(), offset: i, classValue: '', classOffset: 0, children: [] }
+    const element: ElementNode = { kind: 'element', tag: source.slice(i + 1, j).toLowerCase(), offset: i, classValue: '', classOffset: 0, attributes: [], children: [] }
+    const real = page && element.tag !== 'template'
     let selfClosing = false
     let seenClass = false
 
@@ -123,32 +170,36 @@ export function parseHtml(source: string): Node[] {
       if (j === nameStart) throw new CompileError('unexpected character in tag', j, 1)
       const name = source.slice(nameStart, j).toLowerCase()
       while (j < source.length && /\s/.test(source[j])) j++
-      let value = ''
+      let value: string | undefined
       let valueOffset = j
       if (source[j] === '=') {
         j++
         while (j < source.length && /\s/.test(source[j])) j++
         if (source[j] === '"' || source[j] === "'") {
-          const end = readAttributeValue(source, j)
+          const end = readAttributeValue(source, j, real)
           valueOffset = j + 1
           value = source.slice(j + 1, end)
           j = end + 1
         } else {
           valueOffset = j
-          while (j < source.length && !/[\s>]/.test(source[j]) && !source.startsWith('/>', j)) j++
+          while (j < source.length && !/[\s>]/.test(source[j]) && !source.startsWith('/>', j)) j = real && source[j] === '{' ? skipBraces(source, j) : j + 1
           value = source.slice(valueOffset, j)
         }
       }
+      if (real) element.attributes.push({ name, value, offset: value === undefined ? nameStart : valueOffset })
       if (name === 'class' || name === 'classname') {
         if (seenClass) throw new CompileError('duplicate `class` attribute', nameStart, name.length, 'put every utility in one `class`')
         seenClass = true
-        element.classValue = value
+        element.classValue = value ?? ''
         element.classOffset = valueOffset
       }
     }
 
     stack[stack.length - 1].children.push(element)
-    if (!selfClosing && !voidTags.has(element.tag)) stack.push(element)
+    if (!selfClosing && !voidTags.has(element.tag)) {
+      if (page || opensPage(element.classValue)) pages.add(element)
+      stack.push(element)
+    }
     i = j
   }
 

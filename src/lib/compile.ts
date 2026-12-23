@@ -1,18 +1,21 @@
 import { parseUtility, tokenizeClass, closest, type Segment, type Utility, type UtilityName } from './classes'
 import { CompileError, lineStarts, positionAt } from './errors'
 import { parseHtml, type ElementNode, type Node } from './html'
-import { abilityList, displayText, expression, isStringLiteral, literalType, rustType } from './values'
+import { covers, missingProp, pagePieces, pathPattern, pathShape, readPath, type Piece, type Route } from './page'
+import { abilityList, displayText, expression, isStringLiteral, literalType, rustType, stringLiteral } from './values'
 
 export interface CompileResult {
   rust: string
   sourceLines: number[]
+  /** The first class that needs the `web` library, if there is one. */
+  web?: { name: string; offset: number; length: number }
 }
 
 export interface CompileOptions {
   requireMain?: boolean
 }
 
-type Kind = 'item' | 'statement' | 'modifier' | 'arm' | 'member'
+type Kind = 'item' | 'statement' | 'modifier' | 'arm' | 'member' | 'route'
 type Scope = 'file' | 'mod' | 'impl' | 'trait'
 
 const kinds: Record<UtilityName, Kind> = {
@@ -51,6 +54,11 @@ const kinds: Record<UtilityName, Kind> = {
   text: 'statement',
   inline: 'statement',
   warn: 'statement',
+  html: 'statement',
+  server: 'statement',
+  get: 'route',
+  post: 'route',
+  catch: 'route',
   case: 'arm',
   default: 'arm',
   prop: 'modifier',
@@ -63,6 +71,8 @@ const kinds: Record<UtilityName, Kind> = {
   changeable: 'modifier',
   can: 'modifier',
   attr: 'modifier',
+  port: 'modifier',
+  host: 'modifier',
 }
 
 const arity: Record<UtilityName, [number, number]> = {
@@ -113,6 +123,13 @@ const arity: Record<UtilityName, [number, number]> = {
   changeable: [0, 0],
   can: [1, 1],
   attr: [1, 1],
+  html: [0, 1],
+  server: [0, 0],
+  get: [1, 1],
+  post: [1, 1],
+  catch: [1, 1],
+  port: [1, 1],
+  host: [1, 1],
 }
 
 const shapes: Partial<Record<UtilityName, string>> = {
@@ -135,6 +152,11 @@ const shapes: Partial<Record<UtilityName, string>> = {
   text: 'text-[what to show]',
   inline: 'inline-[what to show]',
   warn: 'warn-[what to show]',
+  get: 'get-[/path]',
+  post: 'post-[/path]',
+  catch: 'catch-{name}',
+  port: 'port-3000',
+  host: 'host-[127.0.0.1]',
 }
 
 const modifiersFor: Partial<Record<UtilityName, UtilityName[]>> = {
@@ -152,9 +174,16 @@ const modifiersFor: Partial<Record<UtilityName, UtilityName[]>> = {
   interface: ['export', 'attr'],
   module: ['export', 'attr'],
   has: ['export'],
+  server: ['port', 'host'],
+  get: ['prop'],
+  post: ['prop'],
 }
 
-const containers = new Set<UtilityName>(['if', 'else-if', 'else', 'while', 'each', 'repeat', 'forever', 'switch', 'group'])
+const containers = new Set<UtilityName>(['if', 'else-if', 'else', 'while', 'each', 'repeat', 'forever', 'switch', 'group', 'html', 'server'])
+
+const inPages = new Set<UtilityName>(['if', 'else-if', 'else', 'each', 'repeat', 'while', 'switch', 'group', 'const'])
+
+const leavesOpen = new Set<UtilityName>(['const', 'state', 'set', 'run', 'text', 'inline', 'warn', 'each', 'repeat', 'while'])
 
 const spacious = new Set<UtilityName>(['app', 'function', 'test', 'object', 'options', 'methods', 'interface'])
 
@@ -241,7 +270,7 @@ function readStatement(element: ElementNode): Statement | null {
   const primaries = utilities.filter((utility) => kinds[utility.name] !== 'modifier')
   if (primaries.length === 0) {
     const first = utilities[0]
-    throw new CompileError(`\`${first.name}\` modifies a statement, but this element has none`, first.offset, first.raw.length, `add the statement it belongs to, such as \`${parameters.has(first.name) || first.name === 'returns' ? 'function-name' : 'const-name-value'}\``)
+    throw new CompileError(`\`${first.name}\` modifies a statement, but this element has none`, first.offset, first.raw.length, `add the statement it belongs to, such as \`${parameters.has(first.name) || first.name === 'returns' ? 'function-name' : first.name === 'port' || first.name === 'host' ? 'server' : 'const-name-value'}\``)
   }
   if (primaries.length > 1) {
     const [a, b] = primaries
@@ -335,6 +364,10 @@ function commentLines(text: string): string[] {
     .filter(Boolean)
 }
 
+const answer = (result: string) => `return Ok(web::Response::from(${result}));`
+
+const isSpace = (piece: Piece) => piece.kind === 'raw' && piece.text.trim() === ''
+
 export function compile(source: string, { requireMain = true }: CompileOptions = {}): CompileResult {
   const starts = lineStarts(source)
   const out = new Emitter(starts)
@@ -342,6 +375,9 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
   let sawMain = false
   let noMain = false
   let returned: string | undefined
+  let answering = false
+  let inPage = false
+  let web: CompileResult['web']
 
   const emitComments = (node: Node) => {
     if (node.kind !== 'text') return
@@ -362,13 +398,14 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
   const requireLeaf = (statement: Statement) => {
     const inner = significant(flatten(statement.element.children)).find((node) => node.kind === 'element')
     if (inner) {
-      throw new CompileError(`\`${statement.primary.name}\` cannot contain elements`, inner.offset, 1, 'only app, function, test, object, options, methods, interface, module, if, else, while, each, repeat, forever, switch, case, default and group have bodies')
+      throw new CompileError(`\`${statement.primary.name}\` cannot contain elements`, inner.offset, 1, 'only app, function, test, object, options, methods, interface, module, if, else, while, each, repeat, forever, switch, case, default, group, html, server, get, post and catch have bodies')
     }
   }
 
   const body = (statement: Statement) => {
     out.indent()
-    emitBlock(statement.element.children)
+    if (inPage) emitPage(statement.element.children)
+    else emitBlock(statement.element.children)
     out.dedent()
   }
 
@@ -384,6 +421,12 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
       if (!statement) continue
       const { primary } = statement
       const kind = kinds[primary.name]
+      if (kind === 'route') {
+        throw new CompileError(`\`${primary.name}\` must be a direct child of \`server\``, primary.offset, primary.raw.length, 'as in `<div class="server port-3000">` around it')
+      }
+      if (inPage && kind !== 'arm' && !inPages.has(primary.name)) {
+        throw new CompileError(`\`${primary.name}\` does nothing for a page`, primary.offset, primary.raw.length, primary.name === 'text' || primary.name === 'inline' ? 'in a page, write the text itself; braces show a value' : `a \`<template>\` takes ${[...inPages].map((name) => `\`${name}\``).join(', ')}`)
+      }
       if (kind === 'item' && primary.name !== 'const') {
         throw new CompileError(`\`${primary.name}\` belongs at the top level`, primary.offset, primary.raw.length, 'move it out of this body')
       }
@@ -476,6 +519,10 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
         case 'continue':
           return 'continue;'
         case 'return':
+          if (answering) {
+            if (!a) throw new CompileError('the browser is waiting for an answer', primary.offset, primary.raw.length, 'return something, as in `return-[redirect("/")]`')
+            return answer(code(a))
+          }
           return a ? `return ${typedValue(a, returned)};` : 'return;'
         case 'text':
           return a ? `println!(${displayText(a.text)});` : 'println!();'
@@ -513,15 +560,21 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
         return block('loop {')
       case 'group':
         return block('{')
+      case 'html':
+        return emitHtml(statement)
+      case 'server':
+        return emitServer(statement)
       case 'switch':
         return open(statement, () => {
           out.line(`match ${code(a)} {`, primary.offset)
           out.indent()
           for (const node of significant(flatten(statement.element.children))) {
             if (node.kind === 'text') {
+              if (inPage) throw new CompileError('a `switch` may only contain `case` and `default` elements', node.offset + node.text.search(/\S/), 1)
               emitComments(node)
               continue
             }
+            if (inPage && node.tag !== 'template') throw new CompileError('a `switch` may only contain `case` and `default` elements', node.offset, node.tag.length + 1, 'inside `html`, they go on a `<template>`')
             const arm = readStatement(node)
             if (!arm) continue
             if (kinds[arm.primary.name] !== 'arm') {
@@ -540,6 +593,180 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
       default:
         throw new CompileError(`\`${primary.name}\` is not valid here`, primary.offset, primary.raw.length)
     }
+  }
+
+  const needsWeb = ({ name, offset, raw }: Utility) => {
+    web ??= { name, offset, length: raw.length }
+  }
+
+  const emitHtml = (statement: Statement) => {
+    const { primary, element } = statement
+    const [name] = primary.args
+    needsWeb(primary)
+    if (primary.important) throw new CompileError('`!` has no meaning on `html`', primary.offset, primary.raw.length)
+    if (significant(element.children).length === 0) throw new CompileError('this `html` is empty', primary.offset, primary.raw.length, 'put the page inside it, as real HTML')
+    header(statement)
+    const block = name || primary.variants.length
+    if (block) {
+      out.line(name ? `let ${ident(name, 'a name')} = {` : '{', primary.offset)
+      out.indent()
+    }
+    out.line('let mut _html = web::Html::new();', primary.offset)
+    inPage = true
+    emitPage(element.children)
+    inPage = false
+    out.line(name ? '_html' : answering ? answer('_html') : 'return _html;', primary.offset)
+    if (block) {
+      out.dedent()
+      out.line(name ? '};' : '}', -1)
+    }
+  }
+
+  const emitPage = (children: Node[]) => {
+    const pieces = pagePieces(children)
+    let raw = ''
+    let from = -1
+    const flush = () => {
+      if (raw) out.line(`_html.raw(${stringLiteral(raw)});`, from)
+      raw = ''
+      from = -1
+    }
+    if (pieces[0]?.kind === 'raw') pieces[0].text = pieces[0].text.trimStart()
+    for (let index = 0; index < pieces.length; index++) {
+      const piece = pieces[index]
+      if (piece.kind === 'code') {
+        flush()
+        const run = [piece.element]
+        for (let next = index + 1; next < pieces.length; next++) {
+          const follower = pieces[next]
+          if (follower.kind === 'code') {
+            run.push(follower.element)
+            index = next
+          } else if (!isSpace(follower)) break
+        }
+        emitBlock(run)
+      } else if (piece.kind === 'raw') {
+        let line = piece.offset
+        for (const part of piece.text.split(/(?<=\n)/)) {
+          if (from < 0) from = line
+          raw += part
+          if (part.endsWith('\n')) flush()
+          if (line >= 0) line = source.indexOf('\n', line) + 1 || line
+        }
+      } else {
+        flush()
+        out.line(piece.kind === 'flag' ? `_html.flag(${stringLiteral(piece.name)}, ${piece.value});` : `_html.${piece.kind}(${piece.value});`, piece.offset)
+      }
+    }
+    flush()
+  }
+
+  const answers = (route: Statement) => {
+    const { primary, element } = route
+    const last = significant(flatten(element.children)).findLast((node) => node.kind === 'element')
+    const ending = last?.kind === 'element' ? readStatement(last) : null
+    if (!ending || leavesOpen.has(ending.primary.name)) {
+      const silent = ending && ['text', 'inline', 'warn'].includes(ending.primary.name)
+      throw new CompileError(`\`${primary.raw}\` never answers the browser`, primary.offset, primary.raw.length, silent ? `\`${ending.primary.name}\` writes to the terminal; to show something in the browser, use \`html\`` : 'end it with `html`, or with `return-[…]`')
+    }
+    answering = true
+    body(route)
+    answering = false
+  }
+
+  const emitServer = (statement: Statement) => {
+    const { primary, modifiers, element } = statement
+    needsWeb(primary)
+    if (primary.important) throw new CompileError('`!` has no meaning on `server`', primary.offset, primary.raw.length)
+    if (answering) throw new CompileError('a `server` cannot be inside another one', primary.offset, primary.raw.length)
+    const setting = (name: UtilityName) => {
+      const [first, second] = modifiers.filter((modifier) => modifier.name === name)
+      if (second) throw new CompileError(`a \`server\` has one \`${name}\``, second.offset, second.raw.length)
+      return first?.args[0]
+    }
+    const host = setting('host')
+    const port = setting('port')
+    if (!port) throw new CompileError('this `server` needs a `port`', primary.offset, primary.raw.length, 'for example `server port-3000`')
+    if (/^\d+$/.test(port.text) && Number(port.text) > 65535) throw new CompileError(`\`${port.text}\` is not a port`, port.offset, port.text.length, 'ports go up to 65535')
+    if (host && !/^[\w.:-]+$/.test(host.text)) throw new CompileError(`\`${host.text}\` is not a host`, host.offset, host.text.length + 2, '`127.0.0.1` is this computer only, and `0.0.0.0` is everybody')
+
+    const routes: { route: Route; statement: Statement }[] = []
+    let problem: Statement | undefined
+    header(statement)
+    out.line('web::serve(', primary.offset)
+    out.indent()
+    out.line(`${stringLiteral(host?.text ?? '127.0.0.1')},`, host?.offset ?? primary.offset)
+    out.line(`${code(port)},`, port.offset)
+    out.line('|request| match (request.method(), &request.segments()[..]) {', primary.offset)
+    out.indent()
+    for (const node of significant(flatten(element.children))) {
+      if (node.kind === 'text') {
+        emitComments(node)
+        continue
+      }
+      const child = readStatement(node)
+      if (!child) continue
+      const { name, offset, raw, important, variants, args } = child.primary
+      if (kinds[name] !== 'route') throw new CompileError('a `server` may only contain `get`, `post` and `catch` elements', offset, raw.length, 'put this before the `server`, or inside one of its routes')
+      if (important) throw new CompileError(`\`!\` has no meaning on \`${name}\``, offset, raw.length)
+      if (name === 'catch') {
+        if (variants.length) throw new CompileError('variants are not supported on `catch`', offset, raw.length)
+        if (problem) throw new CompileError('a `server` has one `catch`', offset, raw.length)
+        problem = child
+        continue
+      }
+      const route = readPath(value(args[0]), offset, raw.length)
+      const earlier = routes.find((other) => other.statement.primary.name === name && !other.statement.primary.variants.length && covers(other.route, route))
+      if (earlier) {
+        throw new CompileError(`\`${raw}\` is never reached`, offset, raw.length, `\`${earlier.statement.primary.raw}\` comes first and answers it${covers(route, earlier.route) ? '' : '; put this one above it'}`)
+      }
+      routes.push({ route, statement: child })
+      emitRoute(child, route)
+    }
+    if (routes.length === 0) throw new CompileError('this `server` has no routes', primary.offset, primary.raw.length, 'add one, such as `<div class="get-[/]">`')
+    const allowed = new Map<string, Set<string>>()
+    for (const { route, statement: { primary: { name, variants } } } of routes) {
+      if (variants.length) continue
+      const shape = pathShape(route)
+      allowed.set(shape, (allowed.get(shape) ?? new Set()).add(name.toUpperCase()))
+    }
+    for (const [shape, methods] of allowed) out.line(`(_, ${shape}) => Err(web::wrong_method("${[...methods].join(', ')}")),`, -1)
+    out.line('_ => Err(web::no_page()),', -1)
+    out.dedent()
+    out.line('},', -1)
+    if (problem) {
+      out.line(`|${ident(problem.primary.args[0], 'a name')}| {`, problem.primary.offset)
+      answers(problem)
+      out.line('},', -1)
+    } else out.line('web::explain,', -1)
+    out.dedent()
+    out.line(');', -1)
+  }
+
+  const emitRoute = (statement: Statement, route: Route) => {
+    const { primary, modifiers } = statement
+    const names = modifiers.map((modifier) => {
+      if (modifier.args.length < 2) throw new CompileError(`\`${modifier.raw}\` needs a type`, modifier.offset, modifier.raw.length, 'the shape is `prop-{name}-{type}`')
+      return ident(modifier.args[0], 'a prop name')
+    })
+    const repeated = names.findIndex((name, index) => names.indexOf(name) !== index)
+    if (repeated >= 0) throw new CompileError(`\`${names[repeated]}\` is here twice`, modifiers[repeated].offset, modifiers[repeated].raw.length)
+    const inPath = route.parts.filter((part) => part.dynamic).map((part) => part.name)
+    const untyped = inPath.find((name) => !names.includes(name))
+    if (untyped) throw new CompileError(`\`:${untyped}\` needs a type`, primary.offset, primary.raw.length, missingProp(untyped, names.filter((name) => !inPath.includes(name))))
+
+    header(statement)
+    out.line(`("${primary.name.toUpperCase()}", ${pathPattern(route)}) => {`, primary.offset)
+    out.indent()
+    modifiers.forEach((modifier, index) => {
+      const name = names[index]
+      const written = value(modifier.args[1])
+      const read = inPath.includes(name) ? `from_path(${name})?` : `from_request(request, "${name}")?`
+      out.line(written === 'text' ? `let ${name}: &str = &<String as web::Field>::${read};` : `let ${name}: ${rustType(written)} = web::Field::${read};`, modifier.offset)
+    })
+    out.dedent()
+    answers(statement)
+    out.line('}', -1)
   }
 
   const emitMembers = (statement: Statement, member: 'has' | 'option') => {
@@ -684,6 +911,9 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
       if (kind === 'member') {
         throw new CompileError(`\`${primary.name}\` belongs in ${primary.name === 'has' ? 'an `object`' : 'an `options`'}`, primary.offset, primary.raw.length)
       }
+      if (kind === 'route') {
+        throw new CompileError(`\`${primary.name}\` must be a direct child of \`server\``, primary.offset, primary.raw.length, 'as in `<div class="server port-3000">` around it')
+      }
       if (kind !== 'item') {
         throw new CompileError(`\`${primary.name}\` must be inside a function`, primary.offset, primary.raw.length, 'wrap it in `<div class="app">`')
       }
@@ -699,7 +929,7 @@ export function compile(source: string, { requireMain = true }: CompileOptions =
     throw new CompileError('no `app` found', 0, 1, 'every program starts in `<div class="app">`')
   }
 
-  return { rust: `${out.lines.join('\n')}\n`, sourceLines: out.sourceLines }
+  return { rust: `${out.lines.join('\n')}\n`, sourceLines: out.sourceLines, ...(web && { web }) }
 }
 
 export function remapDiagnostics(output: string, sourceLines: number[], file: string, generated = 'main.rs'): string {

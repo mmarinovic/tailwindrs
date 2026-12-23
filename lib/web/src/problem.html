@@ -1,0 +1,67 @@
+<!-- What went wrong, in words for the visitor. The cause stays in the terminal. -->
+
+<div class="object-Problem export can-print">
+  <div class="has-status-u16 export"/>
+  <div class="has-message-text export"/>
+  <div class="has-cause-[text?] export"/>
+  <div class="has-allow-[text?] export"/>
+</div>
+
+<div class="methods-Problem">
+  <div class="function-new export prop-status-u16 prop-message-[impl Into<String>] returns-Self">
+    <div class="return-[Self { status, message: message.into(), cause: None, allow: None }]"/>
+  </div>
+
+  <div class="function-title export reads-this returns-[&'static str]">
+    <div class="return-[reason(this.status)]"/>
+  </div>
+</div>
+
+So `?` works on everything that can fail. It is our fault, so the visitor gets no details.
+<div class="methods-[<E: std::error::Error> From<E> for Problem]">
+  <div class="function-from prop-error-E returns-Self">
+    <div class="return-[Self { cause: Some(error.to_string()), ..Self::new(500, "Something went wrong on our side. Please try again.") }]"/>
+  </div>
+</div>
+
+<div class="function-not_found export prop-message-[impl Into<String>] returns-Problem">
+  <div class="return-[Problem::new(404, message)]"/>
+</div>
+
+<div class="function-bad_request export prop-message-[impl Into<String>] returns-Problem">
+  <div class="return-[Problem::new(400, message)]"/>
+</div>
+
+<div class="function-no_page export returns-Problem">
+  <div class="return-[not_found("There is no page at this address.")]"/>
+</div>
+
+<div class="function-wrong_method export prop-allow-text returns-Problem">
+  <div class="return-[Problem { allow: Some(allow.replace("GET", "GET, HEAD")), ..Problem::new(405, "This address does not work that way.") }]"/>
+</div>
+
+<div class="function-reason export prop-status-u16 returns-[&'static str]">
+  <div class="return-[match status {
+    200 => "OK",
+    201 => "Created",
+    204 => "No content",
+    301 => "Moved permanently",
+    302 => "Found",
+    303 => "See other",
+    400 => "Bad request",
+    401 => "Unauthorized",
+    403 => "Forbidden",
+    404 => "Not found",
+    405 => "Method not allowed",
+    408 => "Request timeout",
+    409 => "Conflict",
+    411 => "Length required",
+    413 => "Too large",
+    415 => "Unsupported media type",
+    422 => "Not quite right",
+    431 => "Headers too large",
+    500 => "Internal server error",
+    503 => "Service unavailable",
+    _ => "Status",
+  }]"/>
+</div>

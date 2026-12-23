@@ -1,0 +1,50 @@
+<!-- Turns the text of a path, a form or a query into the type a prop asks for. -->
+
+<div class="import-[std::str::FromStr]"/>
+<div class="import-[crate::{Problem, Request, bad_request, no_page}]"/>
+
+<div class="interface-[Field: Sized] export">
+  None means the text does not fit the type.
+  <div class="function-read prop-text-[Option<&str>] returns-[Self?]"/>
+
+  <div class="function-from_path prop-text-text returns-[Result<Self, Problem>]">
+    <div class="return-[Self::read(Some(text)).ok_or_else(no_page)]"/>
+  </div>
+
+  <div class="function-from_request reads-request-Request prop-name-text returns-[Result<Self, Problem>]">
+    <div class="return-[Self::read(request.value(name)).ok_or_else(|| bad_request(`The field "${name}" is missing, or it is not what we expected.`))]"/>
+  </div>
+</div>
+
+Types that Rust already knows how to read. An empty field is not a number, so these say no to it.
+<div class="interface-[Plain: FromStr] export"/>
+<div class="methods-[Plain for String]"/>
+<div class="methods-[Plain for i32]"/>
+<div class="methods-[Plain for i64]"/>
+<div class="methods-[Plain for u32]"/>
+<div class="methods-[Plain for u64]"/>
+<div class="methods-[Plain for usize]"/>
+<div class="methods-[Plain for f64]"/>
+
+<div class="methods-[<T: Plain> Field for T]">
+  <div class="function-read prop-text-[Option<&str>] returns-[Self?]">
+    <div class="return-[text?.parse().ok()]"/>
+  </div>
+</div>
+
+A field with a `?` may be missing or empty, but not wrong.
+<div class="methods-[<T: Field> Field for Option<T>]">
+  <div class="function-read prop-text-[Option<&str>] returns-[Self?]">
+    <div class="switch-text">
+      <div class="case-[None | Some("")]"><div class="return-[Some(None)]"/></div>
+      <div class="default"><div class="return-[T::read(text).map(Some)]"/></div>
+    </div>
+  </div>
+</div>
+
+Browsers send a checkbox only when it is checked.
+<div class="methods-[Field for bool]">
+  <div class="function-read prop-text-[Option<&str>] returns-[Self?]">
+    <div class="return-[Some(!matches!(text, None | Some("" | "0" | "false" | "off")))]"/>
+  </div>
+</div>

@@ -1,0 +1,101 @@
+<!-- What goes back to the browser. -->
+
+<div class="import-[std::io::{self, Write}]"/>
+<div class="import-[crate::{Answer, Html, Problem}]"/>
+<div class="import-[crate::problem::reason]"/>
+
+<div class="object-Response export can-print">
+  <div class="has-status-u16 export"/>
+  <div class="has-headers-[(&'static str, String)[]] export"/>
+  <div class="has-body-[u8[]] export"/>
+</div>
+
+<div class="methods-Response">
+  <div class="function-new export prop-kind-text prop-body-[impl Into<Vec<u8>>] returns-Self">
+    <div class="return-[Self { status: 200, headers: vec![("Content-Type", kind.to_string())], body: body.into() }]"/>
+  </div>
+
+  <div class="function-status export prop-[mut self] prop-status-u16 returns-Self">
+    <div class="set-this.status-status"/>
+    <div class="return-this"/>
+  </div>
+
+  <div class="function-header export prop-[mut self] prop-name-[&'static str] prop-value-[impl Into<String>] returns-Self">
+    <div class="run-[this.headers.push((name, value.into()))]"/>
+    <div class="return-this"/>
+  </div>
+
+  A header is one line. A line break inside a value would start another, so it becomes a space.
+  <div class="function-send export reads-this changes-out-[impl Write] prop-with_body-boolean returns-[io::Result<()>]">
+    <div class="state-head-[`HTTP/1.1 ${this.status} ${reason(this.status)}\r\n`]"/>
+    <div class="each-[(name, value)]-[&this.headers]">
+      <div class="run-[head.push_str(&`${name}: ${value.replace(|letter: char| letter.is_control(), " ")}\r\n`)]"/>
+    </div>
+    <div class="run-[head.push_str(&`Content-Length: ${this.body.length}\r\n`)]"/>
+    <div class="run-[head.push_str("Connection: close\r\nCache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\n\r\n")]"/>
+    <div class="run-[out.write_all(head.as_bytes())?]"/>
+    <div class="if-with_body">
+      <div class="run-[out.write_all(&this.body)?]"/>
+    </div>
+    <div class="return-[out.flush()]"/>
+  </div>
+</div>
+
+<div class="methods-[From<Html> for Response]">
+  <div class="function-from prop-page-Html returns-Self">
+    <div class="return-[Self::new("text/html; charset=utf-8", page.as_str())]"/>
+  </div>
+</div>
+
+<div class="methods-[From<String> for Response]">
+  <div class="function-from prop-words-String returns-Self">
+    <div class="return-[Self::new("text/plain; charset=utf-8", words)]"/>
+  </div>
+</div>
+
+<div class="methods-[From<&str> for Response]">
+  <div class="function-from prop-words-text returns-Self">
+    <div class="return-[Self::new("text/plain; charset=utf-8", words)]"/>
+  </div>
+</div>
+
+Sends the browser to another page, which it asks for with GET. Reloading that page does not send the form again.
+<div class="function-redirect export prop-to-[impl AsRef<str>] returns-Response">
+  <div class="state-address-[String::new()]"/>
+  <div class="each-byte-[to.as_ref().bytes()]">
+    <div class="if-[byte.is_ascii_graphic()]"><div class="run-[address.push(byte as char)]"/></div>
+    <div class="else"><div class="run-[address.push_str(&`%${byte:02X}`)]"/></div>
+  </div>
+  <div class="return-[Response { status: 303, headers: vec![("Location", address)], body: vec![] }]"/>
+</div>
+
+A stylesheet, a font or an image. The name says what kind it is.
+<div class="function-file export prop-name-text prop-content-[impl AsRef<[u8]>] returns-Response">
+  <div class="const-kind-[match name.rsplit('.').next().unwrap_or("") {
+    "css" => "text/css; charset=utf-8",
+    "js" => "text/javascript; charset=utf-8",
+    "json" => "application/json",
+    "txt" => "text/plain; charset=utf-8",
+    "svg" => "image/svg+xml",
+    "png" => "image/png",
+    "jpg" | "jpeg" => "image/jpeg",
+    "webp" => "image/webp",
+    "ico" => "image/x-icon",
+    "woff2" => "font/woff2",
+    _ => "application/octet-stream",
+  }]"/>
+  <div class="return-[Response::new(kind, content.as_ref())]"/>
+</div>
+
+The page for a problem, when the server has no `catch`.
+<div class="function-explain export reads-problem-Problem returns-Answer">
+  <div class="state-page-[Html::new()]"/>
+  <div class="run-[page.raw("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>")]"/>
+  <div class="run-[page.show(&problem.title())]"/>
+  <div class="run-[page.raw("</title><h1>")]"/>
+  <div class="run-[page.show(&problem.title())]"/>
+  <div class="run-[page.raw("</h1><p>")]"/>
+  <div class="run-[page.show(&problem.message)]"/>
+  <div class="run-[page.raw("</p></html>")]"/>
+  <div class="return-[Ok(page.into())]"/>
+</div>

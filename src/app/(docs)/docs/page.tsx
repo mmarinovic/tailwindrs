@@ -85,6 +85,13 @@ const utilityRows: { utility: string; rust: string; body: boolean; note?: string
   { utility: 'methods-{Name}', rust: 'impl Name { … }', body: true, note: 'Children are function and const. Also methods-[Interface for Name].' },
   { utility: 'interface-{Name}', rust: 'trait Name { … }', body: true, note: 'A function without children is a signature.' },
   { utility: 'can-{ability}', rust: '#[derive(…)]', body: false, note: 'Goes with object and options: copy, clone, compare, print, default, or a Rust name.' },
+  { utility: 'server', rust: 'web::serve(…);', body: true, note: 'Answers browsers. Children are get, post and catch. Needs a project with dep-web-[tailwindrs].' },
+  { utility: 'port-{number}', rust: '3000', body: false, note: 'Goes with server. Required.' },
+  { utility: 'host-[address]', rust: '"127.0.0.1"', body: false, note: 'Goes with server. Without it, only your own computer can connect.' },
+  { utility: 'get-[/path/:name]', rust: '("GET", ["path", name]) => { … }', body: true, note: 'Child of server. Shows something.' },
+  { utility: 'post-[/path]', rust: '("POST", ["path"]) => { … }', body: true, note: 'Child of server. Changes something.' },
+  { utility: 'catch-{problem}', rust: '|problem| { … }', body: true, note: 'Child of server. The page for everything that goes wrong.' },
+  { utility: 'html, html-{name}', rust: 'return html; let name = html;', body: true, note: 'Its children are a real page. Braces show a value, escaped, and a template holds code.' },
   { utility: 'import-[path]', rust: 'use path;', body: false, note: 'Top level only.' },
   { utility: 'module-{name}', rust: 'mod name;', body: true, note: 'Another file. With children, an inline module.' },
   { utility: 'export', rust: 'pub', body: false, note: 'Lets other files use it.' },
@@ -311,7 +318,7 @@ export default function Page() {
               Elements
             </Heading>
             <p>
-              Any element <Rfc>MAY</Rfc> carry a <code>class</code> attribute. The tag name has no meaning, and authors <Rfc>SHOULD</Rfc> use <code>div</code>.
+              Any element <Rfc>MAY</Rfc> carry a <code>class</code> attribute. The tag name has no meaning, except inside an <code>html</code> element, and authors <Rfc>SHOULD</Rfc> use <code>div</code>.
               Other attributes are ignored.
             </p>
             <p>

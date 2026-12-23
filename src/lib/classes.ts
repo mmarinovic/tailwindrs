@@ -45,9 +45,11 @@ export const utilityNames = [
   'option',
   'repeat',
   'return',
+  'server',
   'switch',
   'alias',
   'break',
+  'catch',
   'const',
   'crate',
   'group',
@@ -58,6 +60,10 @@ export const utilityNames = [
   'case',
   'each',
   'else',
+  'host',
+  'html',
+  'port',
+  'post',
   'prop',
   'test',
   'text',
@@ -66,6 +72,7 @@ export const utilityNames = [
   'app',
   'asm',
   'can',
+  'get',
   'has',
   'run',
   'set',
@@ -199,6 +206,7 @@ export function parseUtility(token: ClassToken): Utility {
   const { variants, rest } = splitVariants(token)
   for (const variant of variants) {
     if (variant.text === '') throw new CompileError('empty variant', variant.offset, 1)
+    if (/^(?:get|post)-\//.test(variant.text)) throw new CompileError('a path with a `:` goes in brackets', token.offset, token.text.length, `as in \`${token.text.replace('-', '-[')}]\``)
   }
   let body = rest.text
   let bodyOffset = rest.offset

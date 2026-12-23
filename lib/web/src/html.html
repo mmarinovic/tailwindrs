@@ -1,0 +1,91 @@
+<!-- A page that is being written. Text goes in escaped, unless it is already Html. -->
+
+<div class="import-[std::fmt::Display]"/>
+<div class="import-[crate::Response]"/>
+
+<div class="object-Html export can-[clone, default]">
+  <div class="has-text-text"/>
+</div>
+
+<div class="methods-Html">
+  <div class="function-new export returns-Self">
+    <div class="return-[Self::default()]"/>
+  </div>
+
+  HTML from the source of the program. Never give this one something a visitor wrote.
+  <div class="function-raw export changes-this prop-html-text">
+    <div class="run-[this.text.push_str(html)]"/>
+  </div>
+
+  <div class="function-show export changes-this prop-value-[&impl Show]">
+    <div class="run-[value.show(&mut this.text)]"/>
+  </div>
+
+  An address, as in href. Escaping does not stop `javascript:`, so other schemes become a harmless #.
+  <div class="function-link export changes-this prop-value-[&impl Show]">
+    <div class="state-address-[String::new()]"/>
+    <div class="run-[value.show(&mut address)]"/>
+    <div class="run-[this.text.push_str(if is_safe(&address) { address.trim() } else { "#" })]"/>
+  </div>
+
+  An attribute that is there or not, such as checked.
+  <div class="function-flag export changes-this prop-name-text prop-on-boolean">
+    <div class="if-on">
+      <div class="run-[this.text.push(' ')]"/>
+      <div class="run-[this.text.push_str(name)]"/>
+    </div>
+  </div>
+
+  <div class="function-status export prop-this prop-status-u16 returns-Response">
+    <div class="return-[Response::from(this).status(status)]"/>
+  </div>
+
+  <div class="function-as_str export reads-this returns-[&str]">
+    <div class="return-[&this.text]"/>
+  </div>
+</div>
+
+<div class="interface-Show export">
+  <div class="function-show reads-this changes-out-text"/>
+</div>
+
+<div class="methods-[<T: Display> Show for T]">
+  <div class="function-show reads-this changes-out-text">
+    <div class="run-[escape(&this.to_string(), out)]"/>
+  </div>
+</div>
+
+<div class="methods-[Show for Html]">
+  <div class="function-show reads-this changes-out-text">
+    <div class="run-[out.push_str(&this.text)]"/>
+  </div>
+</div>
+
+<div class="methods-[Show for &Html]">
+  <div class="function-show reads-this changes-out-text">
+    <div class="run-[out.push_str(&this.text)]"/>
+  </div>
+</div>
+
+<div class="function-escape prop-text-text changes-out-text">
+  <div class="each-letter-[text.chars()]">
+    <div class="switch-letter">
+      <div class="case-['&']"><div class="run-[out.push_str("&amp;amp;")]"/></div>
+      <div class="case-['<']"><div class="run-[out.push_str("&amp;lt;")]"/></div>
+      <div class="case-['>']"><div class="run-[out.push_str("&amp;gt;")]"/></div>
+      <div class="case-['"']"><div class="run-[out.push_str("&amp;quot;")]"/></div>
+      <div class="case-['\'']"><div class="run-[out.push_str("&amp;#39;")]"/></div>
+      <div class="default"><div class="run-[out.push(letter)]"/></div>
+    </div>
+  </div>
+</div>
+
+<div class="function-is_safe prop-address-text returns-boolean">
+  <div class="const-start-[address.trim().split(['/', '?', '#']).next().unwrap_or("")]"/>
+  <div class="switch-[start.split_once(':')]">
+    <div class="case-None"><div class="return-true"/></div>
+    <div class="case-[Some((scheme, _))]">
+      <div class="return-[["http", "https", "mailto", "tel"].contains(&scheme.to_ascii_lowercase().as_str())]"/>
+    </div>
+  </div>
+</div>
